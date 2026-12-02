@@ -18,3 +18,6 @@ site/.vitepress/dist/
 site/.vitepress/cache/
 site/.vitepress/.demo/
 site/public/
+
+# local planning notes, never committed
+PLAN.md

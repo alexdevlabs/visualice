@@ -1,0 +1,366 @@
+#!/usr/bin/env bash
+# visualice-native: every screen of an Android app, shot on each device size into a
+# visualice run. Written by an agent following the visualice-native skill; rerun it
+# with `bash visualice.native.sh` to reshoot without the agent.
+#
+#   bash visualice.native.sh                  shoot everything into a new run
+#   ONLY=/settings bash visualice.native.sh   shoot one screen into .visualice/native-probe/
+#   ONLY_DEVICE=phone bash visualice.native.sh  one device only (with ONLY, or alone)
+#
+# Then view it: npx -y visualice@0.3.0 serve --site=<SITE below> --open
+#
+# Needs adb with one device or emulator attached (ANDROID_SERIAL picks one of several),
+# and node (for writing the run's JSON). Everything it changes on the device (screen
+# size, animations, the status bar) is put back when it ends.
+set -euo pipefail
+
+# ---- The app -----------------------------------------------------------------
+PKG="com.example.app"          # applicationId of the build being shot
+APK=""                         # a debug APK to install first; empty = already installed
+SITE="$PKG"                    # folder under .visualice/sites/, and the viewer's site name
+TITLE="Example app"            # shown in the viewer
+KEEP_DATA=0                    # 1 = don't clear the app's data before each screen (signed in)
+
+# Device sizes: "<name> <width px> <height px> <density dpi>". A phone and a tablet by
+# default; the viewer shows a column per device.
+DEVICES=(
+  "phone 1080 2400 420"
+  "tablet 1600 2560 320"
+)
+
+# Runs before every screen, after the data is cleared: grant permissions so their
+# dialogs don't cover the screen, seed a signed-in session, and so on.
+before_each() {
+  : # adb_ shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+}
+
+# ---- The screens ---------------------------------------------------------------
+# One function per state: how to get there from a cold start. Helpers:
+#   open_link <uri>        open a deep link in the app
+#   open_app               start the launcher activity
+#   open_activity <.Name>  start an exported activity directly
+#   tap <text|desc|id> <value>   tap the element whose text / content-desc / resource-id
+#                          matches (case-insensitive); waits for it to appear
+#   type_text <text>       type into the focused field
+#   key <BACK|ENTER|...>   press a key
+#   wait_for <text|desc|id> <value>   wait until the element is on screen
+#   tap_at <x%> <y%>       tap a point given in percent of the screen (UIs with no labels)
+#   swipe <up|down|left|right>   scroll that way (down shows what is below)
+#   pause <seconds>
+home() { open_app; }
+
+# route <url> <title>, then a `state <id> <kind> <label> <function>` line per state.
+# Kinds: default, modal, menu, drawer, tab, popover, toast, validation, other.
+screens() {
+  route / "Home"
+  state default default "Home" home
+}
+
+# ---- The machinery (no need to edit below) ----------------------------------------
+adb_() { adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} "$@"; }
+fail() { echo "$*" >&2; exit 1; }
+sh_() { adb_ shell "$@" </dev/null; }
+
+# Run a command, giving up after <seconds>: a wedged device must not hang the run.
+with_timeout() {
+  local secs=$1 pid watcher rc
+  shift
+  "$@" &
+  pid=$!
+  ( sleep "$secs"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  watcher=$!
+  wait "$pid" && rc=0 || rc=$?
+  kill "$watcher" 2>/dev/null || true
+  return $rc
+}
+# Start an activity and wait until the app's window has focus (not just a splash
+# screen the system drew for it).
+start_() { # start_ <what, for errors> <am start args...>
+  local what=$1 n
+  shift
+  with_timeout 20 sh_ am start -W "$@" | grep -q "Status: ok" || fail "$what did not open"
+  for n in $(seq 1 30); do
+    sh_ dumpsys window | grep -E "mCurrentFocus=.*$PKG" >/dev/null && return 0
+    sleep 0.5
+  done
+  fail "$what opened, but the app never came to the front (a system dialog in the way?)"
+}
+open_link() { start_ "deep link $1" -a android.intent.action.VIEW -d "'$1'" "$PKG"; }
+open_app() {
+  local act
+  act=$(sh_ cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG" | tr -d '\r' | tail -1)
+  [[ "$act" == */* ]] || fail "no launcher activity in $PKG"
+  start_ "$act" -n "$act"
+}
+open_activity() { start_ "$1 (is it exported?)" -n "$PKG/$1"; }
+key() { sh_ input keyevent "KEYCODE_$1"; }
+pause() { sleep "$1"; }
+type_text() {
+  local t
+  t=$(printf '%s' "$1" | sed -e 's/ /%s/g' -e "s/[\\\\'\"()&|;<>*?\`\$!#]/\\\\&/g")
+  sh_ input text "$t"
+}
+
+# Bounds "x1 y1 x2 y2" of the first element whose attribute matches, from a UI dump.
+find_el() {
+  local attr=$1 want=$2
+  case "$attr" in text) attr=text ;; desc) attr=content-desc ;; id) attr=resource-id ;; *) fail "tap: $attr is not text, desc or id" ;; esac
+  adb_ exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | awk -v attr="$attr" -v want="$want" '
+    BEGIN { want = tolower(want) }
+    /^node / {
+      key = " " attr "=\""
+      i = index($0, key); if (!i) next
+      rest = substr($0, i + length(key)); v = substr(rest, 1, index(rest, "\"") - 1)
+      v = tolower(v)
+      if (v != want && !(attr == "resource-id" && v ~ (":id/" want "$"))) next
+      j = index($0, " bounds=\"["); if (!j) next
+      b = substr($0, j + 10); b = substr(b, 1, index(b, "\"") - 1)
+      gsub(/[^0-9]+/, " ", b); print b; exit
+    }'
+}
+wait_for() {
+  local b="" n
+  for n in 1 2 3 4 5 6 7 8; do
+    b=$(find_el "$1" "$2"); [ -n "$b" ] && { echo "$b"; return 0; }
+    sleep 0.5
+  done
+  fail "nothing with $1 \"$2\" on screen"
+}
+tap() {
+  local b; b=$(wait_for "$1" "$2") || exit 1
+  set -- $b
+  sh_ input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
+# A point in percent of the current device's screen, so one line works on every size.
+tap_at() { sh_ input tap $(( W * $1 / 100 )) $(( H * $2 / 100 )); }
+swipe() { # swipe <up|down|left|right>: scroll that way (down shows what is below)
+  local cx=$(( W / 2 )) cy=$(( H / 2 )) dx=$(( W / 3 )) dy=$(( H / 3 ))
+  case "$1" in
+    down) sh_ input swipe $cx $(( cy + dy )) $cx $(( cy - dy )) 300 ;;
+    up) sh_ input swipe $cx $(( cy - dy )) $cx $(( cy + dy )) 300 ;;
+    right) sh_ input swipe $(( cx + dx )) $cy $(( cx - dx )) $cy 300 ;;
+    left) sh_ input swipe $(( cx - dx )) $cy $(( cx + dx )) $cy 300 ;;
+    *) fail "swipe: $1 is not up, down, left or right" ;;
+  esac
+}
+
+# Wait until two screen grabs in a row are identical: animations and loading done.
+settle() {
+  local a b n
+  a=$(adb_ exec-out screencap | cksum)
+  for n in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 0.4
+    b=$(adb_ exec-out screencap | cksum)
+    [ "$a" = "$b" ] && return 0
+    a=$b
+  done
+  echo "  ! screen still changing after 4s; shooting anyway" >&2
+}
+
+fresh() {
+  sh_ am force-stop "$PKG"
+  [ "$KEEP_DATA" = 1 ] || sh_ pm clear "$PKG" >/dev/null
+  before_each
+}
+
+ROUTE_URL="" ROUTE_TITLE=""
+route() { ROUTE_URL=$1 ROUTE_TITLE=$2; }
+slug() { local s=${1#/}; s=${s%/}; [ -n "$s" ] && echo "$s" || echo home; }
+
+state() {
+  local id=$1 kind=$2 label=$3 fn=$4 rslug file out ok
+  [ -z "${ONLY:-}" ] || [ "$ONLY" = "$ROUTE_URL" ] || return 0
+  rslug=$(slug "$ROUTE_URL")
+  file="screenshots/$rslug/$id/$DEVICE.png"
+  mkdir -p "$OUT/$(dirname "$file")"
+  printf '  %s %s on %s… ' "$ROUTE_URL" "$id" "$DEVICE" >&2
+  # A failed state gets one more try from a fresh start before it counts as failed.
+  ok=0
+  fresh
+  if out=$("$fn" 2>&1); then ok=1; else
+    printf 'retrying… ' >&2
+    fresh
+    out=$("$fn" 2>&1) && ok=1
+  fi
+  if [ "$ok" = 1 ]; then
+    settle
+    adb_ exec-out screencap -p >"$OUT/$file"
+    printf 'ok\n' >&2
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n' "$ROUTE_URL" "$ROUTE_TITLE" "$id" "$kind" "$label" "$DEVICE" "$file" >>"$OUT/shots.tsv"
+  else
+    out=${out//$'\t'/ }; out=${out##*$'\n'}
+    printf 'FAILED: %s\n' "$out" >&2
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t\t%s\n' "$ROUTE_URL" "$ROUTE_TITLE" "$id" "$kind" "$label" "$DEVICE" "$out" >>"$OUT/shots.tsv"
+  fi
+}
+
+# Device state to put back afterwards.
+ANIM_KEYS=(window_animation_scale transition_animation_scale animator_duration_scale)
+ANIM_WAS=()
+demo() { sh_ am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+setup_device() {
+  local k
+  for k in "${ANIM_KEYS[@]}"; do
+    ANIM_WAS+=("$(sh_ settings get global "$k" | tr -d '\r')")
+    sh_ settings put global "$k" 0
+  done
+  sh_ settings put global sysui_demo_allowed 1
+}
+# A tidy status bar: 12:00, full battery and signal, no notification icons. Again after
+# every size change: a new density restarts the status bar, which drops demo mode.
+tidy_status_bar() {
+  demo enter
+  demo clock -e hhmm 1200
+  demo battery -e level 100 -e plugged false
+  demo network -e wifi show -e level 4
+  demo network -e mobile show -e level 4 -e datatype none
+  demo notifications -e visible false
+}
+restore_device() {
+  local i
+  sh_ wm size reset || true
+  sh_ wm density reset || true
+  for i in "${!ANIM_WAS[@]}"; do
+    if [ "${ANIM_WAS[$i]}" = null ]; then sh_ settings delete global "${ANIM_KEYS[$i]}" >/dev/null || true
+    else sh_ settings put global "${ANIM_KEYS[$i]}" "${ANIM_WAS[$i]}" || true; fi
+  done
+  demo exit || true
+}
+
+main() {
+  command -v adb >/dev/null || fail "adb is not on the PATH (Android SDK platform-tools)"
+  command -v node >/dev/null || fail "node is not on the PATH"
+  [ "$(adb_ get-state 2>/dev/null)" = device ] || fail "no Android device or emulator attached (adb devices)"
+  if [ -n "$APK" ]; then
+    local res; res=$(adb_ install -r "$APK" 2>&1) || {
+      case "$res" in
+        *UPDATE_INCOMPATIBLE*) fail "the installed $PKG is signed with another key: uninstall it first (adb uninstall $PKG), which deletes its data" ;;
+        *) fail "could not install $APK: ${res##*$'\n'}" ;;
+      esac
+    }
+  fi
+  sh_ pm path "$PKG" >/dev/null 2>&1 || fail "$PKG is not installed on the device"
+
+  local run_id
+  run_id=$(date -u +%Y-%m-%dT%H-%M-%S-000Z)
+  if [ -n "${ONLY:-}" ]; then OUT=".visualice/native-probe"; rm -rf "$OUT"
+  else OUT=".visualice/sites/$SITE/runs/$run_id"; fi
+  mkdir -p "$OUT"
+  : >"$OUT/shots.tsv"
+
+  trap restore_device EXIT
+  setup_device
+  local spec name w h dpi
+  for spec in "${DEVICES[@]}"; do
+    read -r name w h dpi <<<"$spec"
+    [ -z "${ONLY_DEVICE:-}" ] || [ "$ONLY_DEVICE" = "$name" ] || continue
+    DEVICE=$name W=$w H=$h
+    sh_ wm size "${w}x${h}"
+    sh_ wm density "$dpi"
+    sleep 2
+    tidy_status_bar
+    screens
+  done
+
+  if [ -n "${ONLY:-}" ]; then
+    echo "probe shots in $OUT/screenshots (not a run)" >&2
+    exit 0
+  fi
+  make_thumbs
+  write_run "$run_id"
+  ln -sfn "$run_id" ".visualice/sites/$SITE/runs/latest"
+  echo "run: $OUT" >&2
+  echo "view: npx -y visualice@0.3.0 serve --site=$SITE --open" >&2
+}
+
+# Smaller copies for the viewer's zoomed-out canvas and the site card: a thumbnail
+# (480 px wide) and an in-between step (1024 px). With sips (macOS) or ImageMagick;
+# without either, the viewer uses the full shots, which is slower to zoom through.
+resize() { # resize <in> <width> <out>
+  if command -v sips >/dev/null; then
+    sips -s format jpeg -s formatOptions 70 --resampleWidth "$2" "$1" --out "$3" >/dev/null 2>&1
+  elif command -v magick >/dev/null; then magick "$1" -resize "$2x" -quality 70 "$3"
+  elif command -v convert >/dev/null; then convert "$1" -resize "$2x" -quality 70 "$3"
+  else return 1; fi
+}
+make_thumbs() {
+  local file
+  cut -f7 "$OUT/shots.tsv" | while read -r file; do
+    [ -n "$file" ] || continue
+    resize "$OUT/$file" 480 "$OUT/${file%.png}.thumb.jpg" || { echo "  (no sips or ImageMagick: no thumbnails)" >&2; return 0; }
+    resize "$OUT/$file" 1024 "$OUT/${file%.png}.mid.jpg" || true
+  done
+}
+
+# crawl-map.json and viewer-data.json, from shots.tsv, in the shape visualice serve reads.
+write_run() {
+  RUN_ID=$1 OUT=$OUT PKG=$PKG SITE=$SITE TITLE=$TITLE DEVICES_SPEC="$(printf '%s\n' "${DEVICES[@]}")" \
+    ONLY_DEVICE="${ONLY_DEVICE:-}" node - <<'NODE'
+const fs = require("fs"), path = require("path");
+const env = process.env, out = env.OUT;
+const devices = env.DEVICES_SPEC.trim().split("\n").map((l) => {
+  const [name, w, h, dpi] = l.trim().split(/\s+/);
+  const dpr = Number(dpi) / 160;
+  return { name, width: Math.round(w / dpr), height: Math.round(h / dpr), dpr, mobile: true, touch: true };
+}).filter((d) => !env.ONLY_DEVICE || d.name === env.ONLY_DEVICE);
+const slug = (u) => u.replace(/^\/+|\/+$/g, "") || "home";
+const pngSize = (file) => {
+  const b = fs.readFileSync(path.join(out, file));
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+};
+const routes = [], tiles = [];
+let shots = 0, failed = 0;
+const failures = [];
+for (const line of fs.readFileSync(path.join(out, "shots.tsv"), "utf8").split("\n")) {
+  if (!line) continue;
+  const [url, title, id, kind, label, device, file, error] = line.split("\t");
+  let route = routes.find((r) => r.url === url);
+  if (!route) {
+    route = { id: slug(url).replace(/\//g, "-"), url, title, depth: 0, states: [] };
+    routes.push(route);
+  }
+  let state = route.states.find((s) => s.id === id);
+  if (!state) {
+    state = { id, kind, label, recipe: [], source: "authored", shots: {} };
+    route.states.push(state);
+  }
+  const extra = (suffix) => {
+    const f = file.replace(/\.png$/, suffix);
+    return fs.existsSync(path.join(out, f)) ? f : undefined;
+  };
+  const ref = file
+    ? { full: file, thumb: extra(".thumb.jpg"), mid: extra(".mid.jpg"), ...pngSize(file) }
+    : { error: error || "capture failed" };
+  state.shots[device] = ref;
+  if (ref.error) { failed++; failures.push({ route: url, state: id, device, error: ref.error }); }
+  else shots++;
+  // A failed shot's placeholder is the size the device's screen would have been.
+  const d = devices.find((x) => x.name === device);
+  tiles.push({
+    id: `${route.id}__${id}__${device}`, routeId: route.id, routeUrl: url, routePath: slug(url),
+    stateId: id, stateLabel: label, stateKind: kind, device,
+    ...(ref.error && d ? { width: d.width * d.dpr, height: d.height * d.dpr } : {}), ...ref,
+  });
+}
+const now = new Date().toISOString();
+const site = {
+  baseUrl: `android-app://${env.PKG}`, origin: `android-app://${env.PKG}`,
+  title: env.TITLE, framework: "android", runId: env.RUN_ID, generatedAt: now,
+};
+const states = routes.reduce((n, r) => n + r.states.length, 0);
+const manifest = {
+  version: 1, site, devices, routes,
+  stats: { routes: routes.length, states, shots, failed, complete: failed === 0, durationMs: 0, failures },
+};
+const viewer = {
+  site, devices, tiles, failed,
+  groups: routes.map((r) => ({ path: slug(r.url), routeId: r.id, title: r.title })),
+};
+fs.writeFileSync(path.join(out, "crawl-map.json"), JSON.stringify(manifest, null, 2));
+fs.writeFileSync(path.join(out, "viewer-data.json"), JSON.stringify(viewer, null, 2));
+console.error(`${shots} shots, ${failed} failed, ${routes.length} screens, ${states} states`);
+NODE
+}
+
+main "$@"
