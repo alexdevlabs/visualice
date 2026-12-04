@@ -27,7 +27,8 @@ so rather than trying.
   image is a download of over a gigabyte. Several devices: pick one with
   `ANDROID_SERIAL=<serial>`.
 - **A personal phone:** each screen starts with the app's data cleared (`pm clear`).
-  Ask first, or set `KEEP_DATA=1`, or use an emulator.
+  Ask first, or set `KEEP_DATA=1`, or use an emulator. For the run, the phone also
+  changes screen size and switches to gesture navigation; both are put back.
 - `node --version` (the script writes the run with node) and a JDK for the build.
 
 ## 2. Build the app
@@ -146,7 +147,8 @@ It shoots every state on every device into `.visualice/sites/<SITE>/runs/<id>/`,
 makes thumbnails, writes the run and points `latest` at it. A failed state is kept as
 a placeholder carrying its error, and the script says which. Look at the tablet shots
 of a few screens too: layouts that only break at that width are what the tablet
-column is for.
+column is for. The taskbar along the bottom of tablet shots is the device's
+launcher, not the app ([`references/android.md`](references/android.md)).
 
 Open it in the viewer:
 
@@ -176,7 +178,10 @@ new screens or states, add them to the script the same way (§3–§5).
   the user says so. Prefer a debug build pointed at a local, staging or mock server.
 - Credentials come from environment variables (`"$APP_PASSWORD"` in `before_each`),
   never written into the script.
-- The script puts the device back (screen size, density, animations, status bar) when
-  it ends, even on failure. If it was killed hard, run
+- The script puts the device back (screen size, density, animations, status bar,
+  navigation mode) when it ends, even on failure. If it was killed hard, run
   `adb shell wm size reset; adb shell wm density reset` and
-  `adb shell am broadcast -a com.android.systemui.demo -e command exit`.
+  `adb shell am broadcast -a com.android.systemui.demo -e command exit`, and set the
+  navigation mode back in Settings › System › Gestures (or
+  `adb shell cmd overlay disable com.android.internal.systemui.navbar.gestural` if it
+  was the default 3-button).

@@ -126,6 +126,16 @@ matching ignores case, so `tap text "Sign out"` still finds it. When a label is 
 more than one element (a screen's title and the tab that opens it), `tap` takes the
 clickable one.
 
+## System bars in the shots
+
+For the run the script switches the device to gesture navigation, so shots carry a
+thin gesture bar instead of back/home/recents buttons, and puts the previous mode back
+at the end. At tablet sizes Android 12L and later also show the launcher's **taskbar**
+along the bottom, with its app icons. It can't be hidden from adb (users hide it with
+a long press, which emulators turn off: they set `ro.test_harness`), and the app is
+laid out above it just as on a real tablet, so it stays in the shots. Tell the user
+when they ask about it.
+
 ## One screen tall
 
 Each shot is the screen as the user sees it, one screen tall. For a long list or form,

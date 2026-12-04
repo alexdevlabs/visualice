@@ -11,7 +11,7 @@
 #
 # Needs adb with one device or emulator attached (ANDROID_SERIAL picks one of several),
 # and node (for writing the run's JSON). Everything it changes on the device (screen
-# size, animations, the status bar) is put back when it ends.
+# size, animations, the status bar, the navigation mode) is put back when it ends.
 set -euo pipefail
 
 # ---- The app -----------------------------------------------------------------
@@ -233,14 +233,28 @@ state() {
 # Device state to put back afterwards.
 ANIM_KEYS=(window_animation_scale transition_animation_scale animator_duration_scale)
 ANIM_WAS=()
+GESTURAL=com.android.internal.systemui.navbar.gestural
+NAV_WAS="" # the navigation overlay that was on ("none" for the default), if we switched
 demo() { sh_ am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 setup_device() {
-  local k
+  local k overlays n
   for k in "${ANIM_KEYS[@]}"; do
     ANIM_WAS+=("$(sh_ settings get global "$k" | tr -d '\r')")
     sh_ settings put global "$k" 0
   done
   sh_ settings put global sysui_demo_allowed 1
+  # Gesture navigation: no back/home/recents buttons in the shots, and on tablet sizes
+  # no buttons in the taskbar (its app icons stay: that's the launcher's).
+  overlays=$(sh_ cmd overlay list 2>/dev/null | tr -d '\r' || true)
+  if grep -q " $GESTURAL\$" <<<"$overlays" && ! grep -q "^\[x\] $GESTURAL\$" <<<"$overlays"; then
+    NAV_WAS=$(grep -o '^\[x\] com\.android\.internal\.systemui\.navbar\.[a-z_]*' <<<"$overlays" | head -1 | cut -c5- || true)
+    NAV_WAS=${NAV_WAS:-none}
+    sh_ cmd overlay enable-exclusive --category "$GESTURAL"
+    for n in $(seq 1 20); do
+      [ "$(sh_ settings get secure navigation_mode | tr -d '\r')" = 2 ] && break
+      sleep 0.5
+    done
+  fi
 }
 # A tidy status bar: 12:00, full battery and signal, no notification icons. Again after
 # every size change: a new density restarts the status bar, which drops demo mode.
@@ -261,6 +275,11 @@ restore_device() {
     else sh_ settings put global "${ANIM_KEYS[$i]}" "${ANIM_WAS[$i]}" || true; fi
   done
   demo exit || true
+  case "$NAV_WAS" in
+    "") ;;
+    none) sh_ cmd overlay disable "$GESTURAL" || true ;;
+    *) sh_ cmd overlay enable-exclusive --category "$NAV_WAS" || true ;;
+  esac
 }
 
 main() {
