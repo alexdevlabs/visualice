@@ -40,10 +40,12 @@ before_each() {
 #   open_app               start the launcher activity
 #   open_activity <.Name>  start an exported activity directly
 #   tap <text|desc|id> <value>   tap the element whose text / content-desc / resource-id
-#                          matches (case-insensitive); waits for it to appear
+#                          matches (case-insensitive, whole label or one line of it);
+#                          waits for it to appear
+#   tap field <n>          tap the nth text field on screen (fields with no label)
 #   type_text <text>       type into the focused field
 #   key <BACK|ENTER|...>   press a key
-#   wait_for <text|desc|id> <value>   wait until the element is on screen
+#   wait_for <text|desc|id|field> <value>   wait until the element is on screen
 #   tap_at <x%> <y%>       tap a point given in percent of the screen (UIs with no labels)
 #   swipe <up|down|left|right>   scroll that way (down shows what is below)
 #   pause <seconds>
@@ -101,22 +103,40 @@ type_text() {
   sh_ input text "$t"
 }
 
-# Bounds "x1 y1 x2 y2" of the first element whose attribute matches, from a UI dump.
+# Bounds "x1 y1 x2 y2" of the element whose attribute matches, from a UI dump: the
+# first clickable match, else the first match. A label matches as a whole or as one
+# of its lines (Flutter and others merge a widget's texts into one, "Settings\nTab 3
+# of 3"). `field <n>` is the nth text field on screen, for fields with no label.
 find_el() {
   local attr=$1 want=$2
-  case "$attr" in text) attr=text ;; desc) attr=content-desc ;; id) attr=resource-id ;; *) fail "tap: $attr is not text, desc or id" ;; esac
+  case "$attr" in text) attr=text ;; desc) attr=content-desc ;; id) attr=resource-id ;; field) ;; *) fail "tap: $attr is not text, desc, id or field" ;; esac
   adb_ exec-out uiautomator dump /dev/tty 2>/dev/null | tr '<' '\n' | awk -v attr="$attr" -v want="$want" '
+    function val(name,   k, i, rest) {
+      k = " " name "=\""; i = index($0, k); if (!i) return ""
+      rest = substr($0, i + length(k)); return substr(rest, 1, index(rest, "\"") - 1)
+    }
+    function unxml(s) {
+      gsub(/&#10;/, "\n", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s)
+      gsub(/&apos;|&#39;/, "\047", s); gsub(/&amp;/, "\\&", s); return s
+    }
+    function matches(v,   n, k, lines) {
+      v = tolower(unxml(v)); if (v == want) return 1
+      if (attr == "resource-id") return substr(v, length(v) - length(want) - 3) == ":id/" want
+      n = split(v, lines, "\n"); for (k = 1; k <= n && n > 1; k++) if (lines[k] == want) return 1
+      return 0
+    }
     BEGIN { want = tolower(want) }
     /^node / {
-      key = " " attr "=\""
-      i = index($0, key); if (!i) next
-      rest = substr($0, i + length(key)); v = substr(rest, 1, index(rest, "\"") - 1)
-      v = tolower(v)
-      if (v != want && !(attr == "resource-id" && v ~ (":id/" want "$"))) next
-      j = index($0, " bounds=\"["); if (!j) next
-      b = substr($0, j + 10); b = substr(b, 1, index(b, "\"") - 1)
-      gsub(/[^0-9]+/, " ", b); print b; exit
-    }'
+      b = val("bounds"); gsub(/[^0-9]+/, " ", b); if (b !~ /[0-9]/) next
+      if (attr == "field") {
+        if (val("class") == "android.widget.EditText" && ++seen == want + 0) { print b; done = 1; exit }
+        next
+      }
+      if (!matches(val(attr))) next
+      if (val("clickable") == "true") { print b; done = 1; exit }
+      if (first == "") first = b
+    }
+    END { if (!done && first != "") print first }'
 }
 wait_for() {
   local b="" n

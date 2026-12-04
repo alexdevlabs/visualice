@@ -56,12 +56,23 @@ app:uri="…">` its link. Fragments without one are reached by tapping from one 
   reached by tapping.
 - Deep links only reach the router when the manifest has
   `<meta-data android:name="flutter_deeplinking_enabled" android:value="true" />` and an
-  intent filter for the scheme.
-- Debug builds draw a red "DEBUG" banner in the corner: build with `--profile`, or set
+  intent filter for the scheme. A new Flutter project has neither, so routes are often
+  tap paths. A `redirect` that sends signed-out users to a sign-in route catches deep
+  links too: sign in first (see "Signed-in screens").
+- Debug builds draw a red "DEBUG" banner in the corner. Build with
+  `flutter build apk --profile` (`build/app/outputs/flutter-apk/app-profile.apk`, signed
+  with the debug key, runs on an arm64 emulator), or set
   `debugShowCheckedModeBanner: false` (ask first).
-- Widgets reach `uiautomator` through Flutter's semantics: text and `Semantics(label:)`
-  appear as `content-desc` more often than `text`, so try `tap desc` when `tap text`
-  finds nothing.
+- Widgets reach `uiautomator` through Flutter's semantics, as `content-desc` with an
+  empty `text`: use `tap desc`. A widget's texts merge into one label, one per line (a
+  list tile is `"Kindred\nOctavia E. Butler"`, a tab `"Settings\nTab 3 of 3"`); `tap`
+  matches any one line, so `tap desc "Kindred"` works.
+- A `TextField`'s label isn't in the dump: the field shows up as an `EditText` with no
+  text. Tap it by position among the fields: `tap field 1; type_text "reader"`.
+- An uncaught exception replaces the screen with a red error page (grey in profile
+  builds) whose dump is empty, so a `wait_for` on the next screen fails rather than
+  shooting it. Read the error from the shot or `adb logcat`: it's a bug in the app, not
+  the script.
 
 ### .NET MAUI and Xamarin
 
@@ -87,6 +98,20 @@ a yes. Otherwise leave the screen out and say so in the plan.
 - Or sign in once by hand and set `KEEP_DATA=1`: data is no longer cleared between
   screens, so a state can leave things behind for the next one (a draft, a toggled
   setting). Order the states so that doesn't matter, or reset what they change.
+- A session held only in memory is gone with every cold start, and `before_each` runs
+  before the app is open. Sign in through the form in a function each state starts with:
+
+  ```bash
+  signed_in() {
+    open_app
+    tap field 1; type_text "$APP_USER"
+    tap field 2; type_text "$APP_PASSWORD"
+    tap desc "Sign in"
+    wait_for desc "Home"   # something only the signed-in screen has
+  }
+  settings() { signed_in; tap desc "Settings"; wait_for desc "Sign out"; }
+  ```
+
 - Passwords from environment variables: `type_text "$APP_PASSWORD"`.
 
 ## What the UI dump can't see
@@ -97,7 +122,9 @@ EditText error popups, some toasts, WebView content, and anything drawn on a can
 there's nothing to tap by name, `tap_at <x%> <y%>`, which scales with the device size.
 
 Text in the dump is as displayed, so a button styled in capitals reads `SIGN OUT`;
-matching ignores case, so `tap text "Sign out"` still finds it.
+matching ignores case, so `tap text "Sign out"` still finds it. When a label is on
+more than one element (a screen's title and the tab that opens it), `tap` takes the
+clickable one.
 
 ## One screen tall
 

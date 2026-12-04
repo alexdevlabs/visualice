@@ -48,6 +48,29 @@ function pngHeader(width: number, height: number): Buffer {
   return b;
 }
 
+/**
+ * Runs the template's `find_el` against a UI dump, with `adb_` stubbed to print it.
+ * The dump's nodes are written as uiautomator writes them, entities and all.
+ */
+async function findEl(dump: string, attr: string, value: string): Promise<string> {
+  const script = await fs.readFile(TEMPLATE, "utf8");
+  const m = /^find_el\(\) \{\n[\s\S]*?\n\}\n/m.exec(script);
+  if (!m) throw new Error("no find_el in the template");
+  const file = path.join(dir, "dump.xml");
+  await fs.writeFile(file, dump);
+  const program = `fail() { echo "$*" >&2; exit 1; }\nadb_() { cat "$DUMP"; }\n${m[0]}find_el "$@"`;
+  return execFileSync("bash", ["-c", program, "find_el", attr, value], {
+    env: { ...process.env, DUMP: file },
+    encoding: "utf8",
+  }).trim();
+}
+
+/** A node line of a uiautomator dump. */
+const node = (attrs: Record<string, string>, bounds: string) =>
+  `<node ${Object.entries(attrs)
+    .map(([k, v]) => `${k}="${v}"`)
+    .join(" ")} bounds="${bounds}" />`;
+
 let dir: string;
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "vc-native-"));
@@ -180,5 +203,87 @@ describe("the native screen script", () => {
       failed: 1,
       complete: false,
     });
+  });
+});
+
+describe("finding what to tap", () => {
+  // A Flutter screen: labels merge into one content-desc, a heading shares its label
+  // with a nav item, and the text fields carry no label at all.
+  const dump = [
+    '<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">',
+    node(
+      { text: "", class: "android.view.View", "content-desc": "Books", clickable: "false" },
+      "[42,165][203,238]",
+    ),
+    node(
+      { text: "", class: "android.widget.EditText", "content-desc": "", clickable: "true" },
+      "[32,932][1049,1079]",
+    ),
+    node(
+      { text: "", class: "android.widget.EditText", "content-desc": "", clickable: "true" },
+      "[32,1079][1049,1226]",
+    ),
+    node(
+      {
+        text: "",
+        class: "android.widget.Button",
+        "content-desc": "Kindred&#10;Octavia E. Butler",
+        clickable: "true",
+      },
+      "[0,658][1080,847]",
+    ),
+    node(
+      {
+        text: "Don&apos;t save",
+        class: "android.widget.Button",
+        "content-desc": "",
+        clickable: "true",
+      },
+      "[10,10][20,20]",
+    ),
+    node(
+      {
+        text: "Q&amp;A",
+        "resource-id": "com.example.app:id/faq",
+        class: "android.widget.TextView",
+        clickable: "false",
+      },
+      "[30,30][40,40]",
+    ),
+    node(
+      {
+        text: "",
+        class: "android.widget.Button",
+        "content-desc": "Books&#10;Tab 1 of 3",
+        clickable: "true",
+      },
+      "[0,2122][360,2274]",
+    ),
+    "</hierarchy>",
+  ].join("");
+
+  it("prefers a clickable match to an earlier one that isn't", async () => {
+    expect(await findEl(dump, "desc", "books")).toBe("0 2122 360 2274");
+  });
+
+  it("matches one line of a merged label, but not part of a line", async () => {
+    expect(await findEl(dump, "desc", "Kindred")).toBe("0 658 1080 847");
+    expect(await findEl(dump, "desc", "Octavia E. Butler")).toBe("0 658 1080 847");
+    expect(await findEl(dump, "desc", "Tab")).toBe("");
+  });
+
+  it("decodes the dump's XML entities", async () => {
+    expect(await findEl(dump, "text", "Don't save")).toBe("10 10 20 20");
+    expect(await findEl(dump, "text", "Q&A")).toBe("30 30 40 40");
+  });
+
+  it("falls back to the first match when none is clickable", async () => {
+    expect(await findEl(dump, "id", "faq")).toBe("30 30 40 40");
+    expect(await findEl(dump, "id", "com.example.app:id/faq")).toBe("30 30 40 40");
+  });
+
+  it("finds the nth text field, for fields with no label", async () => {
+    expect(await findEl(dump, "field", "2")).toBe("32 1079 1049 1226");
+    expect(await findEl(dump, "field", "3")).toBe("");
   });
 });

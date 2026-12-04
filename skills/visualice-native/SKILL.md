@@ -42,6 +42,10 @@ Find the build system and make a debug build:
 | Flutter                        | `flutter build apk --debug`                                              | `build/app/outputs/flutter-apk/app-debug.apk` |
 | .NET MAUI                      | `dotnet build -f net8.0-android -c Debug` (the project's Android target) | `bin/Debug/net8.0-android/*-Signed.apk`       |
 
+A build that fails is the project's to fix: show the user the error, and change build
+files only with a yes (a project last built with an older toolchain often needs its
+Gradle or plugin versions raised).
+
 The package to shoot is the build's **applicationId**, which can differ from the
 manifest's `package` (an `applicationIdSuffix` such as `.debug`, flavors). Check it:
 `aapt2 dump badging <apk> | head -1`, or `adb shell pm list packages | grep <name>`
@@ -101,7 +105,9 @@ screens() {
 ```
 
 Prefer `tap text`/`tap desc`/`tap id` and `wait_for` over `pause` and `tap_at`: they
-work on every device size and fail loudly when the screen isn't what you expected.
+work on every device size and fail loudly when the screen isn't what you expected. A
+text field with no label in the dump is `tap field <n>`, the nth field on screen. To
+see what a screen offers, dump it: `adb exec-out uiautomator dump /dev/tty`.
 Never edit below "The machinery": it writes the run in the format the viewer reads.
 
 Add `visualice.native.sh` to the project (it's how the catalogue reruns without you),
@@ -123,7 +129,9 @@ A step finishing doesn't mean the shot is right. Check each for:
   only show while their field has focus);
 - nothing in the way: a permission prompt, a system dialog ("isn't responding",
   "keeps stopping"), the keyboard, a debug overlay or banner, onboarding or a
-  "what's new" sheet.
+  "what's new" sheet;
+- no framework error screen (Flutter's red error page, React Native's red box): that's
+  a bug in the app to tell the user about, not something to shoot.
 
 Fix the function (a `wait_for` on something only the loaded screen has, a `pause`,
 a permission in `before_each`) and probe again until every route looks right.
