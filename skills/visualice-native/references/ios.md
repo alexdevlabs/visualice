@@ -21,6 +21,13 @@ A Simulator build is a `.app` folder, not an `.ipa`, and needs no signing team.
 The bundle identifier to shoot is the built app's:
 `plutil -extract CFBundleIdentifier raw <App>.app/Info.plist`.
 
+When the build fails before compiling, read the README's build steps: open-source apps
+often keep the team and bundle prefix in an `.xcconfig` the repo leaves out, made from a
+template. A Simulator build needs no team, so leave `DEVELOPMENT_TEAM` empty and pick
+any prefix. When it fails compiling an API that the installed SDK doesn't have (an
+`@available(iOS 27…)` it can't resolve), the project needs a newer Xcode than this Mac
+has: say so, and ask before building an older commit instead.
+
 ## Where the screens are
 
 ### Every stack: URL schemes and launch arguments
@@ -92,13 +99,22 @@ The Simulator has no built-in way to tap or read the screen. `tap`, `type_text`,
 `wait_for` and `swipe` use [AXe](https://github.com/cameroncooke/AXe), installed with
 `brew install cameroncooke/axe/axe`. A script with no tapping (links and launch
 arguments only) doesn't need it. To see what a screen offers, dump it:
-`axe describe-ui --udid <UDID>` (the UDID of the "visualice phone …" simulator,
-from `xcrun simctl list devices`).
+`axe describe-ui --agent --view full --udid <UDID>` (the UDID of the "visualice phone …"
+simulator, from `xcrun simctl list devices`). Its rows are
+`ref|action|role|label|value|id`. Plain `axe describe-ui` gives positions but leaves out
+what is on a sheet; the script reads that first and the agent view when it misses.
 
-Matching ignores case. A label matches as a whole, as one of its lines, or as one
-comma-separated part, since VoiceOver joins a cell's texts with ", ". When a label is on
-more than one element, `tap` takes the first enabled one. A text field's placeholder is
-its value, not its label: `tap value "Name"`, or `tap field 1`.
+Matching ignores case and the kind of apostrophe or quote (`Don't` matches the `Don’t`
+iOS shows). A label matches as a whole, as one of its lines, or as one comma-separated
+part, since VoiceOver joins a cell's texts with ", ". When a label is on more than one
+element, `tap` takes the first enabled one. A text field's placeholder is its value, not
+its label: `tap value "Name"`, or `tap field 1`.
+
+`tap` waits for the screen to stop moving before it taps (an alert or sheet ignores
+touches until it has come in), so a tap on a screen with moving content takes a second
+or two. The screen behind a sheet stays in the tree, so `wait_for` a label behind it
+passes while the sheet is still up: after closing a sheet, `wait_gone` one of its
+labels (`tap label "Cancel"; wait_gone label "Cancel"`).
 
 ## Simulators
 
@@ -108,7 +124,14 @@ newest iOS runtime and kept for the next run. The user's own simulators are neve
 touched. It boots them without opening the Simulator app, sets the status bar to 9:41
 with full signal and battery (an iPad's status bar still shows today's date), and shuts
 down the ones it booted when it ends. The first boot of a new simulator takes a few
-minutes; later ones take seconds. Other sizes: any name from
+minutes; later ones take seconds. A boot that stalls is given 10 minutes, then the
+simulator is shut down and booted once more; if that stalls too the script stops.
+
+A stalled boot, with macOS reporting "SpringBoard quit unexpectedly" again and again,
+means Xcode's simulator service has lost its screens. It happens to a service that has
+been running since before an iOS runtime was installed. Restart it (it starts again by
+itself, but shuts down any simulator that is running):
+`xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService`. Other sizes: any name from
 `xcrun simctl list devicetypes` (an iPhone SE for a small screen, an iPhone Pro Max for
 a large one).
 
@@ -123,6 +146,12 @@ keychain is reset: a cold start with no data, no sign-in and no permissions. Wit
 ## Permission alerts
 
 A permission alert (photos, location, contacts) covers the screen: grant it before the
-app opens with `grant photos` in `before_each`. Notifications can't be granted that way:
-tap the alert's button in the function (`tap label "Allow"`), or leave the alert in the
-shot when it's the state being shown.
+app opens with `grant photos` in `before_each`. Notifications can't be granted that way,
+and an app that asks at launch asks on every cold start (it is reinstalled each time):
+answer it in a function every screen starts from,
+`start() { open_app; tap label "Don't Allow"; }`, or leave the alert in the shot when
+it's the state being shown. `tap label` reaches system alerts even when neither of
+AXe's reads lists them.
+
+The swipe-typing tip that covers a new simulator's first keyboard is switched off on
+the script's simulators.

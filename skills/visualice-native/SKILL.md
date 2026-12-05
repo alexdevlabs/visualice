@@ -140,7 +140,8 @@ and fail loudly when the screen isn't what you expected. On Android they find el
 by `text`, `desc` (content-desc) or `id`; on iOS by `label`, `id` (accessibility
 identifier) or `value`. A text field with no label is `tap field <n>`, the nth field on
 screen. To see what a screen offers, dump it: `adb exec-out uiautomator dump /dev/tty`,
-or `axe describe-ui --udid <UDID>`. The header of the script lists every helper.
+or on iOS `axe describe-ui --agent --view full --udid <UDID>` (which, unlike plain
+`describe-ui`, also lists what is on a sheet). The header of the script lists every helper.
 Never edit below "The machinery": it writes the run in the format the viewer reads.
 
 Add the script to the project (it's how the catalogue reruns without you), and make
@@ -168,6 +169,10 @@ A step finishing doesn't mean the shot is right. Check each for:
 
 Fix the function (a `wait_for` on something only the loaded screen has, a `pause`,
 a permission in `before_each`) and probe again until every route looks right.
+
+Probe the tablet too (`ONLY_DEVICE=tablet`): tablet layouts often reach screens another
+way, a sidebar or split view where the phone has a tab bar. Branch on `$DEVICE` in the
+function for those (`if [ "$DEVICE" = tablet ]; then … fi`).
 
 ## 6. Shoot and view
 

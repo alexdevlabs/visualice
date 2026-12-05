@@ -60,16 +60,31 @@ async function findEl(
   attr: string,
   value: string,
   template = TEMPLATE,
+  agentPages: string[] = [],
 ): Promise<string> {
   const script = await fs.readFile(template, "utf8");
   const m = /^find_el\(\) \{\n[\s\S]*?\n\}\n/m.exec(script);
   if (!m) throw new Error(`no find_el in ${template}`);
+  // The iOS script shares its matching between AXe's two reads, and pages the agent read.
+  const extras = [/^FIND_MATCH='[\s\S]*?'\n/m, /^agent_snapshot\(\) \{\n[\s\S]*?\n\}\n/m]
+    .map((re) => re.exec(script)?.[0] ?? "")
+    .join("");
   const file = path.join(dir, "dump");
   await fs.writeFile(file, dump);
-  const stubs = `fail() { echo "$*" >&2; exit 1; }\nadb_() { cat "$DUMP"; }\naxe_() { cat "$DUMP"; }\n`;
-  const program = `${stubs}${m[0]}find_el "$@"`;
+  const pages = await Promise.all(
+    [0, 1].map(async (i) => {
+      const p = path.join(dir, `agent${i}`);
+      await fs.writeFile(p, agentPages[i] ?? "");
+      return p;
+    }),
+  );
+  // AXe's agent read is a page of rows (the second page asked for by --row-offset 64);
+  // anything else is its tree.
+  const axe = `axe_() { case " $* " in *" --row-offset 64 "*) cat "$AGENT1" ;; *" --agent "*) cat "$AGENT0" ;; *) cat "$DUMP" ;; esac; }`;
+  const stubs = `fail() { echo "$*" >&2; exit 1; }\nadb_() { cat "$DUMP"; }\n${axe}\n`;
+  const program = `${stubs}${extras}${m[0]}find_el "$@"`;
   return execFileSync("bash", ["-c", program, "find_el", attr, value], {
-    env: { ...process.env, DUMP: file },
+    env: { ...process.env, DUMP: file, AGENT0: pages[0], AGENT1: pages[1] },
     encoding: "utf8",
   }).trim();
 }
@@ -369,5 +384,64 @@ describe("finding what to tap on iOS", () => {
 
   it("finds nothing when AXe can't read the screen", async () => {
     expect(await find("label", "Save", "Error: No translation object returned")).toBe("");
+  });
+
+  it("matches straight and curly apostrophes and quotes alike", async () => {
+    const d = JSON.stringify([
+      el("Application", "Fixture", [0, 0, 402, 874], {
+        children: [
+          el("Button", "Don’t Allow", [20, 500, 180, 44]),
+          el("StaticText", "“Fixture” Would Like to Send You Notifications", [20, 400, 360, 60]),
+        ],
+      }),
+    ]);
+    expect(await find("label", "Don't allow", d)).toBe("20 500 180 44");
+    expect(await find("label", '"Fixture" Would Like to Send You Notifications', d)).toBe(
+      "20 400 360 60",
+    );
+  });
+
+  describe("in AXe's agent read, when the tree misses it (a sheet)", () => {
+    /** One page of AXe's agent read: rows are ref|action|role|label|value|id. */
+    const page = (
+      targets: string[],
+      text: string[] = [],
+      totalRows = targets.length + text.length,
+    ) => JSON.stringify({ data: { capture: { snapshotID: "SNAP-1", totalRows, targets, text } } });
+    const agentFind = (attr: string, value: string, pages: string[]) =>
+      findEl("[]", attr, value, IOS_TEMPLATE, pages);
+
+    it("returns the snapshot and ref to tap", async () => {
+      // The tree (empty here, as for a sheet) is read first; the agent read only when it misses.
+      const p = page(["e19|tap|button|Trending||", "e181|tap|button|Cancel||"]);
+      expect(await agentFind("label", "cancel", [p])).toBe("ref SNAP-1 e181");
+      expect(await agentFind("label", "Nowhere", [p])).toBe("");
+    });
+
+    it("prefers a control to a text with the same label", async () => {
+      const p = page(
+        ["e22|tap|button|Add Account||person.badge.plus"],
+        ["e9|text|text|Add Account||"],
+      );
+      expect(await agentFind("label", "Add Account", [p])).toBe("ref SNAP-1 e22");
+      expect(await agentFind("id", "person.badge.plus", [p])).toBe("ref SNAP-1 e22");
+    });
+
+    it("reads every page", async () => {
+      const first = page(["e1|tap|button|One||"], [], 70);
+      const second = page(["e70|tap|button|Seventy||"], [], 70);
+      expect(await agentFind("label", "Seventy", [first, second])).toBe("ref SNAP-1 e70");
+    });
+
+    it("keeps a | inside a label, and finds fields and values", async () => {
+      const p = page([
+        "e5|tap|button|Ice | Cubes, 2h||",
+        "e195|typeText|text-field||Instance URL|",
+        "e196|typeText|secure-text-field||Password|",
+      ]);
+      expect(await agentFind("label", "Ice | Cubes", [p])).toBe("ref SNAP-1 e5");
+      expect(await agentFind("value", "instance url", [p])).toBe("ref SNAP-1 e195");
+      expect(await agentFind("field", "2", [p])).toBe("ref SNAP-1 e196");
+    });
   });
 });

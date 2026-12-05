@@ -49,6 +49,9 @@ before_each() {
 #   tap_at <x%> <y%>       tap a point given in percent of the screen (UIs with no labels)
 #   swipe <up|down|left|right>   scroll that way (down shows what is below)
 #   pause <seconds>
+# $DEVICE is the device being shot (its name in DEVICES), for a screen reached a
+# different way on a tablet:
+#   if [ "$DEVICE" = tablet ]; then tap desc "Open navigation drawer"; fi
 home() { open_app; }
 
 # route <url> <title>, then a `state <id> <kind> <label> <function>` line per state.

@@ -49,6 +49,9 @@ before_each() {
 #   tap_at <x%> <y%>       tap a point given in percent of the screen (UIs with no labels)
 #   swipe <up|down|left|right>   scroll that way (down shows what is below)
 #   pause <seconds>
+# $DEVICE is the device being shot (its name in DEVICES), for a screen reached a
+# different way on a tablet:
+#   if [ "$DEVICE" = tablet ]; then tap desc "Open navigation drawer"; fi
 home()          { open_link "visualice-native://fixture/home"; }
 settings()      { open_link "visualice-native://fixture/settings"; }
 sign_out()      { settings; tap text "Sign out"; wait_for text "Sign out?"; }
