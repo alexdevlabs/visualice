@@ -21,3 +21,6 @@ site/public/
 
 # local planning notes, never committed
 PLAN.md
+
+# the iOS native fixture build (tests/fixture-ios-native/build.sh)
+tests/fixture-ios-native/build/

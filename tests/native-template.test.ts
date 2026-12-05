@@ -17,21 +17,23 @@ vi.mock("playwright", () => ({
 const { toViewerData } = await import("../src/crawl/orchestrator");
 
 /**
- * The visualice-native skill has the agent copy a shell script that shoots an Android
- * app and writes the run itself, with no visualice code involved. These tests hold that
- * script to the run format the viewer reads, so a change on either side shows up here
- * instead of as a blank canvas on someone's machine. The emulator run is manual
- * (tests/fixture-android-native).
+ * The visualice-native skill has the agent copy a shell script that shoots an Android or
+ * iOS app and writes the run itself, with no visualice code involved. These tests hold
+ * those scripts to the run format the viewer reads, so a change on either side shows up
+ * here instead of as a blank canvas on someone's machine. The emulator and simulator
+ * runs are manual (tests/fixture-android-native, tests/fixture-ios-native).
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TEMPLATE = path.join(ROOT, "skills/visualice-native/references/android-template.sh");
-const FIXTURE = path.join(ROOT, "tests/fixture-android-native/visualice.native.sh");
+const FIXTURE = path.join(ROOT, "tests/fixture-android-native/visualice.android.sh");
+const IOS_TEMPLATE = path.join(ROOT, "skills/visualice-native/references/ios-template.sh");
+const IOS_FIXTURE = path.join(ROOT, "tests/fixture-ios-native/visualice.ios.sh");
 const MACHINERY = "# ---- The machinery";
 
 /** The node program `write_run` pipes in, between `node - <<'NODE'` and `NODE`. */
-async function runWriter(): Promise<string> {
-  const script = await fs.readFile(TEMPLATE, "utf8");
+async function runWriter(template = TEMPLATE): Promise<string> {
+  const script = await fs.readFile(template, "utf8");
   const m = /node - <<'NODE'\n([\s\S]*?)\nNODE\n/.exec(script);
   if (!m) throw new Error("no NODE heredoc in the template");
   return m[1];
@@ -49,16 +51,23 @@ function pngHeader(width: number, height: number): Buffer {
 }
 
 /**
- * Runs the template's `find_el` against a UI dump, with `adb_` stubbed to print it.
- * The dump's nodes are written as uiautomator writes them, entities and all.
+ * Runs a template's `find_el` against a UI dump, with `adb_` (Android) or `axe_` (iOS)
+ * stubbed to print it. Android dumps are written as uiautomator writes them, entities
+ * and all; iOS dumps as AXe's `describe-ui` prints them.
  */
-async function findEl(dump: string, attr: string, value: string): Promise<string> {
-  const script = await fs.readFile(TEMPLATE, "utf8");
+async function findEl(
+  dump: string,
+  attr: string,
+  value: string,
+  template = TEMPLATE,
+): Promise<string> {
+  const script = await fs.readFile(template, "utf8");
   const m = /^find_el\(\) \{\n[\s\S]*?\n\}\n/m.exec(script);
-  if (!m) throw new Error("no find_el in the template");
-  const file = path.join(dir, "dump.xml");
+  if (!m) throw new Error(`no find_el in ${template}`);
+  const file = path.join(dir, "dump");
   await fs.writeFile(file, dump);
-  const program = `fail() { echo "$*" >&2; exit 1; }\nadb_() { cat "$DUMP"; }\n${m[0]}find_el "$@"`;
+  const stubs = `fail() { echo "$*" >&2; exit 1; }\nadb_() { cat "$DUMP"; }\naxe_() { cat "$DUMP"; }\n`;
+  const program = `${stubs}${m[0]}find_el "$@"`;
   return execFileSync("bash", ["-c", program, "find_el", attr, value], {
     env: { ...process.env, DUMP: file },
     encoding: "utf8",
@@ -80,16 +89,23 @@ afterEach(async () => {
 });
 
 describe("the native screen script", () => {
-  it("parses, in the template and in the fixture's copy", () => {
-    for (const file of [TEMPLATE, FIXTURE]) execFileSync("bash", ["-n", file]);
+  it("parses, in the templates and in the fixtures' copies", () => {
+    for (const file of [TEMPLATE, FIXTURE, IOS_TEMPLATE, IOS_FIXTURE]) {
+      execFileSync("bash", ["-n", file]);
+    }
   });
 
-  it("has the template's machinery, unchanged, in the fixture's copy", async () => {
+  it("has each template's machinery, unchanged, in its fixture's copy", async () => {
     const tail = async (f: string) => {
       const s = await fs.readFile(f, "utf8");
       return s.slice(s.indexOf(MACHINERY));
     };
     expect(await tail(FIXTURE)).toBe(await tail(TEMPLATE));
+    expect(await tail(IOS_FIXTURE)).toBe(await tail(IOS_TEMPLATE));
+  });
+
+  it("writes the run the same way on Android and iOS", async () => {
+    expect(await runWriter(IOS_TEMPLATE)).toBe(await runWriter(TEMPLATE));
   });
 
   it("writes a run the viewer opens, the way a crawl's would be", async () => {
@@ -154,7 +170,8 @@ describe("the native screen script", () => {
         ...process.env,
         OUT: dir,
         RUN_ID: "2026-12-02T09-26-54-000Z",
-        PKG: "com.example.app",
+        PLATFORM: "android",
+        APP_ID: "com.example.app",
         SITE: "com.example.app",
         TITLE: "Example",
         DEVICES_SPEC: "phone 1080 2400 420\ntablet 1600 2560 320\n",
@@ -194,6 +211,7 @@ describe("the native screen script", () => {
 
     expect(manifest.site).toMatchObject({
       baseUrl: "android-app://com.example.app",
+      framework: "android",
       runId: "2026-12-02T09-26-54-000Z",
     });
     expect(manifest.stats).toMatchObject({
@@ -285,5 +303,71 @@ describe("finding what to tap", () => {
   it("finds the nth text field, for fields with no label", async () => {
     expect(await findEl(dump, "field", "2")).toBe("32 1079 1049 1226");
     expect(await findEl(dump, "field", "3")).toBe("");
+  });
+});
+
+describe("finding what to tap on iOS", () => {
+  /** An element of AXe's describe-ui tree. */
+  const el = (
+    type: string,
+    label: string | null,
+    frame: [number, number, number, number],
+    extra: Record<string, unknown> = {},
+  ) => ({
+    type,
+    AXLabel: label,
+    AXUniqueId: null,
+    AXValue: null,
+    enabled: true,
+    frame: { x: frame[0], y: frame[1], width: frame[2], height: frame[3] },
+    children: [],
+    ...extra,
+  });
+  // A SwiftUI screen: the app element carries the app's name, a disabled button shares
+  // its label with an enabled one, a list cell joins its texts, fields have no label.
+  const dump = JSON.stringify([
+    el("Application", "Fixture", [0, 0, 402, 874], {
+      children: [
+        el("Heading", "Settings", [16, 119.6, 133, 40.6]),
+        el("Button", "Save", [16, 200, 370, 44], { enabled: false }),
+        el("Button", "Save", [16, 260, 370, 44]),
+        el("Cell", "Kindred, Octavia E. Butler", [0, 320, 402, 60]),
+        el("StaticText", "Shipping\nFree over $50", [16, 400, 200, 40]),
+        el("TextField", null, [16, 460, 370, 44], { AXValue: "Name" }),
+        el("SecureTextField", null, [16, 510, 370, 44], { AXValue: "Password" }),
+        el("Button", "Close", [350, 62, 44, 44], { AXUniqueId: "close-button" }),
+      ],
+    }),
+  ]);
+  const find = (attr: string, value: string, d = dump) => findEl(d, attr, value, IOS_TEMPLATE);
+
+  it("prefers an enabled match to an earlier disabled one", async () => {
+    expect(await find("label", "save")).toBe("16 260 370 44");
+  });
+
+  it("matches a whole label, one line of it, or one comma-separated part", async () => {
+    expect(await find("label", "Settings")).toBe("16 120 133 41");
+    expect(await find("label", "Octavia E. Butler")).toBe("0 320 402 60");
+    expect(await find("label", "free over $50")).toBe("16 400 200 40");
+    expect(await find("label", "Octavia")).toBe("");
+  });
+
+  it("never matches the app element itself", async () => {
+    expect(await find("label", "Fixture")).toBe("");
+  });
+
+  it("finds by identifier, whole only, and by value", async () => {
+    expect(await find("id", "close-button")).toBe("350 62 44 44");
+    expect(await find("id", "close")).toBe("");
+    expect(await find("value", "name")).toBe("16 460 370 44");
+  });
+
+  it("finds the nth text field, secure ones included", async () => {
+    expect(await find("field", "2")).toBe("16 510 370 44");
+    expect(await find("field", "3")).toBe("");
+  });
+
+  it("finds nothing when AXe can't read the screen", async () => {
+    expect(await find("label", "Save", "Error: No translation object returned")).toBe("");
   });
 });

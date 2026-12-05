@@ -28,7 +28,8 @@ describe("version pins", () => {
       ...(await fs.readdir(path.join(ROOT, "skills/visualice-native/references"))).map(
         (f) => `skills/visualice-native/references/${f}`,
       ),
-      "tests/fixture-android-native/visualice.native.sh",
+      "tests/fixture-android-native/visualice.android.sh",
+      "tests/fixture-ios-native/visualice.ios.sh",
     ];
     const pins: string[] = [];
     for (const f of files) {

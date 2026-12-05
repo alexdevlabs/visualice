@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # visualice-native: every screen of an Android app, shot on each device size into a
 # visualice run. Written by an agent following the visualice-native skill; rerun it
-# with `bash visualice.native.sh` to reshoot without the agent.
+# with `bash visualice.android.sh` to reshoot without the agent.
 #
-#   bash visualice.native.sh                  shoot everything into a new run
-#   ONLY=/settings bash visualice.native.sh   shoot one screen into .visualice/native-probe/
-#   ONLY_DEVICE=phone bash visualice.native.sh  one device only (with ONLY, or alone)
+#   bash visualice.android.sh                  shoot everything into a new run
+#   ONLY=/settings bash visualice.android.sh   shoot one screen into .visualice/native-probe/
+#   ONLY_DEVICE=phone bash visualice.android.sh  one device only (with ONLY, or alone)
 #
 # Then view it: npx -y visualice@0.3.0 serve --site=<SITE below> --open
 #
@@ -334,7 +334,7 @@ make_thumbs() {
 
 # crawl-map.json and viewer-data.json, from shots.tsv, in the shape visualice serve reads.
 write_run() {
-  RUN_ID=$1 OUT=$OUT PKG=$PKG SITE=$SITE TITLE=$TITLE DEVICES_SPEC="$(printf '%s\n' "${DEVICES[@]}")" \
+  RUN_ID=$1 OUT=$OUT PLATFORM=android APP_ID=$PKG SITE=$SITE TITLE=$TITLE DEVICES_SPEC="$(printf '%s\n' "${DEVICES[@]}")" \
     ONLY_DEVICE="${ONLY_DEVICE:-}" node - <<'NODE'
 const fs = require("fs"), path = require("path");
 const env = process.env, out = env.OUT;
@@ -384,8 +384,8 @@ for (const line of fs.readFileSync(path.join(out, "shots.tsv"), "utf8").split("\
 }
 const now = new Date().toISOString();
 const site = {
-  baseUrl: `android-app://${env.PKG}`, origin: `android-app://${env.PKG}`,
-  title: env.TITLE, framework: "android", runId: env.RUN_ID, generatedAt: now,
+  baseUrl: `${env.PLATFORM}-app://${env.APP_ID}`, origin: `${env.PLATFORM}-app://${env.APP_ID}`,
+  title: env.TITLE, framework: env.PLATFORM, runId: env.RUN_ID, generatedAt: now,
 };
 const states = routes.reduce((n, r) => n + r.states.length, 0);
 const manifest = {
