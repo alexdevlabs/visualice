@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A native Android app (no WebView) for testing the visualice-native skill: screens
+  opened by deep links (visualice-native://fixture/<screen>), one screen reachable only
+  by tapping, a dialog, and an inline form error.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.visualice.nativefixture">
+  <application android:label="Native fixture" android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+    <activity android:name=".HomeActivity" android:exported="true" android:label="Home">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="visualice-native" android:host="fixture" android:path="/home" />
+      </intent-filter>
+    </activity>
+    <activity android:name=".SettingsActivity" android:exported="true" android:label="Settings">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="visualice-native" android:host="fixture" android:path="/settings" />
+      </intent-filter>
+    </activity>
+    <activity android:name=".ProfileActivity" android:exported="true" android:label="Profile">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="visualice-native" android:host="fixture" android:path="/profile" />
+      </intent-filter>
+    </activity>
+    <!-- No deep link: only reachable by tapping "About" on Home. -->
+    <activity android:name=".AboutActivity" android:exported="false" android:label="About" />
+  </application>
+</manifest>

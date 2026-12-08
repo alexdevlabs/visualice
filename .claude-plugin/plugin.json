@@ -1,7 +1,7 @@
 {
   "name": "visualice",
   "version": "0.3.0",
-  "description": "Crawl a website, capture every page and UI state (modals, menus, drawers, accordions, tabs) across device profiles, and browse the screenshots on a zoomable canvas.",
+  "description": "Catalogue a website or a native Android or iOS app: capture every page, screen and UI state (modals, menus, drawers, tabs) across devices, and browse the screenshots on a zoomable canvas.",
   "icon": "assets/logo/visualice-app-icon-1024.png",
   "author": {
     "name": "Alexecus",
