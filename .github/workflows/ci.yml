@@ -192,7 +192,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # Boots an emulator, runs the script against it, and shuts it down. The test
-      # installs tests/fixture-android/fixture.apk itself.
+      # installs samples/android-webview/fixture.apk itself.
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -215,15 +215,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # tests/fixture is generated from tests/fixture-src and committed (so tests
+      # samples/web/site is generated from samples/web/src and committed (so tests
       # don't need a build step to run). If rebuilding it here produces a diff,
-      # someone edited fixture-src without regenerating the committed output —
+      # someone edited samples/web/src without regenerating the committed output —
       # `git diff --exit-code` turns that drift into a CI failure instead of a
       # silently-stale fixture.
       - name: Rebuild fixture and check for drift
         run: |
           npm run fixture:build
-          git diff --exit-code tests/fixture
+          git diff --exit-code samples/web/site
       # Same idea for the zod-generated JSON schemas: regenerate and diff against
       # what's committed, so a schema edited by hand (or a zod change that wasn't
       # followed by `npm run schema`) fails CI instead of shipping stale.

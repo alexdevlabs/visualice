@@ -193,7 +193,7 @@ describe("finding an Electron app's program", () => {
   });
 
   it("runs a project folder with the electron installed in it", async () => {
-    const fixture = path.resolve(import.meta.dirname, "fixture-electron");
+    const fixture = path.resolve(import.meta.dirname, "..", "samples", "electron");
     const program = await resolveElectron(fixture);
     expect(program.appArgs).toEqual([fixture]);
     expect(program.executablePath).toMatch(/electron/i);

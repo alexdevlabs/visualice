@@ -16,7 +16,7 @@ set -euo pipefail
 
 # ---- The app -----------------------------------------------------------------
 PKG="com.visualice.nativefixture"  # applicationId of the build being shot
-APK="tests/fixture-android-native/fixture.apk"  # a debug APK to install first; empty = already installed
+APK="fixture.apk"              # a debug APK to install first; empty = already installed
 SITE="$PKG"                    # folder under .visualice/sites/, and the viewer's site name
 TITLE="Native fixture"            # shown in the viewer
 KEEP_DATA=0                    # 1 = don't clear the app's data before each screen (signed in)

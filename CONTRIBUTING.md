@@ -25,7 +25,7 @@ npm run test:integration  # browser-driven suites (needs playwright chromium)
 npm run test:all          # both
 npm run build             # dist/ (node bundle + .d.ts) and viewer/dist
 npm run fixture -- --open # browse the bundled fixture site
-npm run fixture:build     # rebuild tests/fixture from tests/fixture-src
+npm run fixture:build     # rebuild samples/web/site from samples/web/src
 ```
 
 `npm run check` must pass before a pull request; CI runs it plus the integration suite.
@@ -34,7 +34,7 @@ test fails if `config.schema.json` drifts from it.
 
 Both the viewer and the fixture site are styled with Tailwind v4, configured in CSS rather
 than a `tailwind.config.js`: the viewer's theme tokens live in `viewer/src/index.css`, the
-fixture's in `tests/fixture-src/tailwind.input.css`.
+fixture's in `samples/web/src/tailwind.input.css`.
 
 ## Tests
 

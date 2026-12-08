@@ -4,7 +4,7 @@ import path from "node:path";
 import { serveDirectory } from "../../src/shared/static-server";
 import type { StaticServer } from "../../src/shared/file-serve";
 
-export const FIXTURE_DIR = path.resolve(import.meta.dirname, "..", "fixture");
+export const FIXTURE_DIR = path.resolve(import.meta.dirname, "..", "..", "samples", "web", "site");
 
 /**
  * A throwaway output/site directory that the caller is expected to clean up.
