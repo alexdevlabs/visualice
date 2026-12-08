@@ -7,7 +7,8 @@ Point your agent at a website and visualice catalogues every page and every stat
 pages can be in, on every device you configure: open menus and modals, but also form
 errors, a cart with items in it, signed-in views and multi-step flows. Then you browse
 them all on one zoomable canvas. It crawls Electron desktop apps and Android WebView apps
-the same way ([crawling apps][apps], experimental).
+the same way ([crawling apps][apps], experimental), and your agent can catalogue the native
+Android or iOS app in your project too ([native apps][native]).
 
 - **Explores like a QA reviewer.** The crawler maps the pages and the obvious states, then
   an agent works through each kind of page and finds the ones a crawler can't.
@@ -45,6 +46,11 @@ kind of page in parallel, captures everything, and `/visualice-view` opens the r
 - `/visualice-explore <focus>` widens the catalogue on purpose: a section like
   `/checkout*`, or something to hunt for, like form errors.
 - `/visualice https://your.site --quick` skips exploring: the crawler on its own.
+
+For a native Android or iOS app (Swift, Kotlin, React Native, Flutter, …), run
+`/visualice-native` in its project: the agent finds the screens in the source, shoots
+each on a phone and a tablet with an emulator or the iOS Simulator, and opens the same
+viewer ([native apps][native]).
 
 **Other agents** (Codex, Cursor, Gemini CLI, …): [`AGENTS.md`](AGENTS.md) points them at
 the skill, which is plain Markdown and works anywhere. Agents without subagents explore
@@ -88,6 +94,7 @@ cache) next to the config and routes file.
 
 - [Crawling][crawling]: commands, the routes file, discovery, output layout
 - [Crawling apps][apps]: Electron desktop apps and Android WebView apps (experimental)
+- [Native apps][native]: native Android and iOS apps in your own project, shot by your agent
 - [Configuration][config]: every option worth knowing, other browsers, component shots,
   accessibility
 - [The viewer][viewer]: navigation, view modes, full screen, shortcuts, sharing
@@ -115,6 +122,7 @@ under the SIL Open Font License 1.1; their licence texts ship in `viewer/dist/li
 
 [crawling]: docs/crawling.md
 [apps]: docs/apps.md
+[native]: docs/native.md
 [config]: docs/configuration.md
 [viewer]: docs/viewer.md
 [auth]: skills/visualice/references/auth.md

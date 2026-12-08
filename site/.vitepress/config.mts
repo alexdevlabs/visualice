@@ -18,6 +18,7 @@ const PAGES: Record<string, string> = {
   "skills/visualice/references/explore-mode.md": "guide/explore.md",
   "docs/crawling.md": "guide/crawling.md",
   "docs/apps.md": "guide/apps.md",
+  "docs/native.md": "guide/native.md",
   "skills/visualice/references/update-mode.md": "guide/updating.md",
   "docs/configuration.md": "guide/configuration.md",
   "skills/visualice/references/auth.md": "guide/auth.md",
@@ -130,6 +131,7 @@ export default defineConfig({
         items: [
           { text: "Crawling", link: "/guide/crawling" },
           { text: "Crawling apps", link: "/guide/apps" },
+          { text: "Native apps", link: "/guide/native" },
           { text: "Updating after code changes", link: "/guide/updating" },
           { text: "Configuration", link: "/guide/configuration" },
           { text: "Logging in", link: "/guide/auth" },

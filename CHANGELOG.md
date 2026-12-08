@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Native Android and iOS apps
+
+- A new `visualice-native` skill and `/visualice-native` command catalogue the native app
+  in the current project: Kotlin, Java, Compose, Swift, SwiftUI, UIKit, React Native,
+  Flutter, .NET MAUI, or anything else that builds an APK or a Simulator app. The agent
+  reads the source for the screens and their deep links, picks the states worth a shot,
+  and shows you the plan before shooting. See [Native apps](docs/native.md).
+- The crawl is the agent's, with the OS's own tools: `adb` on an emulator or phone, and
+  the iOS Simulator with [AXe](https://github.com/cameroncooke/AXe) for taps. There's no
+  new CLI command. The screens go into a script at the project root
+  (`visualice.android.sh` or `visualice.ios.sh`) that reruns the catalogue without the
+  agent, and the run opens in `visualice serve` like a site's.
+- The agent looks at every shot and fixes the script until each shows the right screen
+  with nothing in the way, in place of `visualice probe`.
+- Android: one emulator stands in for phone and tablet (screen size and density per
+  device), with data cleared before each screen, a clean status bar, animations off and
+  gesture navigation; all of it is put back afterwards. iOS: the script shoots on
+  simulators of its own, reinstalling the app before each screen.
+- Only for apps whose source is in the project. Native desktop apps aren't supported yet.
+
 ## 0.3.0
 
 ### Apps, as well as websites (experimental)

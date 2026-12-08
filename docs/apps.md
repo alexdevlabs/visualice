@@ -7,9 +7,10 @@ write blocking, probes and the viewer work the way they do for a site. This is
 experimental: it rests on Playwright's Electron and Android support, which Playwright
 itself marks experimental.
 
-Native screens are out of reach: an app written in Swift, Kotlin, React Native or
-Flutter has no web page to crawl, and neither do the native parts of a hybrid app.
-iOS isn't supported at all, because Playwright can't attach to an iOS WebView.
+An app written in Swift, Kotlin, React Native or Flutter has no web page to crawl, and
+neither do the native parts of a hybrid app. When that app is your own project, an
+agent can catalogue it instead: see [Native apps](native.md). A WebView app on iOS
+can't be crawled this way, because Playwright can't attach to an iOS WebView.
 
 ## Electron
 
