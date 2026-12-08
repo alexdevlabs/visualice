@@ -360,6 +360,22 @@ describe("finding what to tap on iOS", () => {
     expect(await find("label", "save")).toBe("16 260 370 44");
   });
 
+  it("prefers a control to an earlier text with the same label", async () => {
+    // Flutter on iOS: a card's "Sign in" title comes before its "Sign in" button.
+    const d = JSON.stringify([
+      el("Application", "Fixture", [0, 0, 402, 874], {
+        children: [
+          el("GenericElement", "Sign in", [0, 311, 402, 252]),
+          el("TextField", "Password", [12, 415, 378, 56]),
+          el("Button", "Sign in", [166, 487, 70, 48]),
+          el("StaticText", "New\nTab 2 of 3", [134, 118, 134, 74]),
+        ],
+      }),
+    ]);
+    expect(await find("label", "Sign in", d)).toBe("166 487 70 48");
+    expect(await find("label", "New", d)).toBe("134 118 134 74");
+  });
+
   it("matches a whole label, one line of it, or one comma-separated part", async () => {
     expect(await find("label", "Settings")).toBe("16 120 133 41");
     expect(await find("label", "Octavia E. Butler")).toBe("0 320 402 60");

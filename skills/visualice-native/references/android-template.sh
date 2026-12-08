@@ -46,7 +46,7 @@ before_each() {
 #   type_text <text>       type into the focused field
 #   key <BACK|ENTER|...>   press a key
 #   wait_for <text|desc|id|field> <value>   wait until the element is on screen
-#   tap_at <x%> <y%>       tap a point given in percent of the screen (UIs with no labels)
+#   tap_at <x%> <y%>       tap a point in percent of the screen (decimals work), for what has no label
 #   swipe <up|down|left|right>   scroll that way (down shows what is below)
 #   pause <seconds>
 # $DEVICE is the device being shot (its name in DEVICES), for a screen reached a
@@ -156,7 +156,9 @@ tap() {
 }
 
 # A point in percent of the current device's screen, so one line works on every size.
-tap_at() { sh_ input tap $(( W * $1 / 100 )) $(( H * $2 / 100 )); }
+# n percent of a size, as whole pixels or points (n may have decimals: 7.5).
+pct() { awk -v s="$1" -v n="$2" 'BEGIN { printf "%d", s * n / 100 }'; }
+tap_at() { sh_ input tap "$(pct "$W" "$1")" "$(pct "$H" "$2")"; }
 swipe() { # swipe <up|down|left|right>: scroll that way (down shows what is below)
   local cx=$(( W / 2 )) cy=$(( H / 2 )) dx=$(( W / 3 )) dy=$(( H / 3 ))
   case "$1" in

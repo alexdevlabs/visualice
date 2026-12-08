@@ -84,8 +84,19 @@ has: say so, and ask before building an older commit instead.
   for the scheme.
 - Simulator builds are debug only, so the red "DEBUG" banner shows: set
   `debugShowCheckedModeBanner: false` (ask first), or keep it and say so.
+- An old project's `ios/` may still use CocoaPods while Flutter now builds plugins as
+  Swift packages. With no CocoaPods installed the build fails; regenerating the
+  platform folder (`flutter create --platforms=ios .`, after moving `ios/` aside) fixes
+  it. That changes the project, so ask first.
 - Widgets reach the accessibility tree through Flutter's semantics, as labels, merged
   one per line as on Android: `tap label "Kindred"` matches a line of a merged label.
+  Text fields keep their label on iOS (`tap label "Username"`), where Android has none.
+  A card's title often shares its button's label ("Sign in" twice): `tap` takes the
+  button.
+- Icon-only controls with no semantics label, such as a `NavigationRail` without
+  labels (the tablet layout of an adaptive app), can be missing from the iOS tree
+  even when Android lists them. Tap those with `tap_at` in a `$DEVICE` branch, or
+  suggest a `tooltip` or `Semantics` label to the user.
 
 ### .NET MAUI and Xamarin
 

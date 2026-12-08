@@ -49,7 +49,7 @@ before_each() {
 #   key <return|escape|tab|backspace>   press a key
 #   wait_for <label|id|value|field> <text>   wait until the element is on screen
 #   wait_gone <label|id|value|field> <text>  wait until it has gone (a closed sheet)
-#   tap_at <x%> <y%>       tap a point given in percent of the screen (UIs with no labels)
+#   tap_at <x%> <y%>       tap a point in percent of the screen (decimals work), for what has no label
 #   swipe <up|down|left|right>   scroll that way (down shows what is below)
 #   grant <service>        allow a permission (photos, location, contacts, microphone, …:
 #                          xcrun simctl privacy lists them)
@@ -155,7 +155,10 @@ find_el() {
     const isField = (n) => /^(TextField|SecureTextField|TextView|SearchField)$/.test(n.type || "");
     const hits = attr === "field" ? all.filter(isField).slice(Number(raw) - 1, Number(raw))
       : all.filter((n) => n.type !== "Application" && matches(n[key]));
-    const el = hits.find((n) => n.enabled !== false) || hits[0];
+    // A control before a text with the same label (a "Sign in" title above its button).
+    const isText = (n) => /^(StaticText|GenericElement|Heading|Image|Group|Other)$/.test(n.type || "");
+    const on = hits.filter((n) => n.enabled !== false);
+    const el = on.find((n) => !isText(n)) || on[0] || hits[0];
     if (el && el.frame) console.log([el.frame.x, el.frame.y, el.frame.width, el.frame.height].map(Math.round).join(" "));')
   [ -n "$hit" ] || hit=$(agent_snapshot | ATTR=$attr WANT=$want node -e "$FIND_MATCH"'
     let snap = "", rows = [];
@@ -231,7 +234,9 @@ tap() {
 
 # A point in percent of the current device's screen (in points), so one line works on
 # every size.
-tap_at() { axe_ tap -x $(( W * $1 / 100 )) -y $(( H * $2 / 100 )) >/dev/null; }
+# n percent of a size, as whole pixels or points (n may have decimals: 7.5).
+pct() { awk -v s="$1" -v n="$2" 'BEGIN { printf "%d", s * n / 100 }'; }
+tap_at() { axe_ tap -x "$(pct "$W" "$1")" -y "$(pct "$H" "$2")" >/dev/null; }
 swipe() { # swipe <up|down|left|right>: scroll that way (down shows what is below)
   local cx=$(( W / 2 )) cy=$(( H / 2 )) dx=$(( W / 3 )) dy=$(( H / 3 )) a
   case "$1" in
