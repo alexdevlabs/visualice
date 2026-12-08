@@ -120,7 +120,11 @@ find_el() {
     }
     function unxml(s) {
       gsub(/&#10;/, "\n", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s)
-      gsub(/&apos;|&#39;/, "\047", s); gsub(/&amp;/, "\\&", s); return s
+      gsub(/&apos;|&#39;/, "\047", s); return amp(s)
+    }
+    function amp(s,   i, out) { # &amp; → &, without gsub (awks read "&" in its replacement differently)
+      while ((i = index(s, "&amp;")) > 0) { out = out substr(s, 1, i); s = substr(s, i + 5) }
+      return out s
     }
     function matches(v,   n, k, lines) {
       v = tolower(unxml(v)); if (v == want) return 1

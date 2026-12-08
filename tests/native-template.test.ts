@@ -82,9 +82,18 @@ async function findEl(
   // anything else is its tree.
   const axe = `axe_() { case " $* " in *" --row-offset 64 "*) cat "$AGENT1" ;; *" --agent "*) cat "$AGENT0" ;; *) cat "$DUMP" ;; esac; }`;
   const stubs = `fail() { echo "$*" >&2; exit 1; }\nadb_() { cat "$DUMP"; }\n${axe}\n`;
-  const program = `${stubs}${extras}${m[0]}find_el "$@"`;
-  return execFileSync("bash", ["-c", program, "find_el", attr, value], {
-    env: { ...process.env, DUMP: file, AGENT0: pages[0], AGENT1: pages[1] },
+  // The attribute and value go in the environment: on Windows, arguments pass through
+  // its command line, which the script itself never does.
+  const program = `${stubs}${extras}${m[0]}find_el "$FIND_ATTR" "$FIND_VALUE"`;
+  return execFileSync("bash", ["-c", program], {
+    env: {
+      ...process.env,
+      FIND_ATTR: attr,
+      FIND_VALUE: value,
+      DUMP: file,
+      AGENT0: pages[0],
+      AGENT1: pages[1],
+    },
     encoding: "utf8",
   }).trim();
 }
