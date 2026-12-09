@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A native Android app (no WebView) for testing the visualice-native skill: screens
-  opened by deep links (visualice-native://fixture/<screen>), one screen reachable only
-  by tapping, a dialog, and an inline form error.
+  Third Pour, a brew journal: the sample Android app for the visualice-native skill
+  (plain Android views, no WebView), with the same screens as the iOS sample. Links
+  (thirdpour://brews, thirdpour://brews/<id>, thirdpour://saved, thirdpour://profile,
+  thirdpour://settings) all arrive at MainActivity; About has none.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.visualice.nativefixture">
-  <application android:label="Native fixture" android:theme="@android:style/Theme.Material.Light.DarkActionBar">
-    <activity android:name=".HomeActivity" android:exported="true" android:label="Home">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.visualice.thirdpour">
+  <application android:label="Third Pour" android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="stateHidden">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
@@ -15,26 +20,12 @@
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="visualice-native" android:host="fixture" android:path="/home" />
+        <data android:scheme="thirdpour" />
       </intent-filter>
     </activity>
-    <activity android:name=".SettingsActivity" android:exported="true" android:label="Settings">
-      <intent-filter>
-        <action android:name="android.intent.action.VIEW" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="visualice-native" android:host="fixture" android:path="/settings" />
-      </intent-filter>
-    </activity>
-    <activity android:name=".ProfileActivity" android:exported="true" android:label="Profile">
-      <intent-filter>
-        <action android:name="android.intent.action.VIEW" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="visualice-native" android:host="fixture" android:path="/profile" />
-      </intent-filter>
-    </activity>
-    <!-- No deep link: only reachable by tapping "About" on Home. -->
-    <activity android:name=".AboutActivity" android:exported="false" android:label="About" />
+    <activity android:name=".BrewActivity" android:exported="false" />
+    <activity android:name=".SettingsActivity" android:exported="false" />
+    <!-- Only reachable by tapping About in Settings. -->
+    <activity android:name=".AboutActivity" android:exported="false" />
   </application>
 </manifest>

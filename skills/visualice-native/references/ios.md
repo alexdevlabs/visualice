@@ -135,7 +135,9 @@ newest iOS runtime and kept for the next run. The user's own simulators are neve
 touched. It boots them without opening the Simulator app, sets the status bar to 9:41
 with full signal and battery (an iPad's status bar still shows today's date), and shuts
 down the ones it booted when it ends. The first boot of a new simulator takes a few
-minutes; later ones take seconds. A boot that stalls is given 10 minutes, then the
+minutes; later ones take seconds. A new simulator can also show a one-time system
+notice ("Ready for Apple Intelligence") as a banner over the first screen it shoots:
+look at the first shot of each device, and reshoot that screen with `ONLY` if it caught one. A boot that stalls is given 10 minutes, then the
 simulator is shut down and booted once more; if that stalls too the script stops.
 
 A stalled boot, with macOS reporting "SpringBoard quit unexpectedly" again and again,
