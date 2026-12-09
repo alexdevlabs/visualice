@@ -17,7 +17,7 @@ set -euo pipefail
 
 # ---- The app -----------------------------------------------------------------
 BUNDLE="com.visualice.nativefixture"  # bundle identifier of the build being shot
-APP="tests/fixture-ios-native/build/Fixture.app"  # the Simulator build (.app), installed before each run
+APP="build/Fixture.app"        # the Simulator build (.app), installed before each run
 SITE="$BUNDLE-ios"             # folder under .visualice/sites/, and the viewer's site name
 TITLE="Native fixture"            # shown in the viewer
 KEEP_DATA=0                    # 1 = don't reinstall the app before each screen (signed in)

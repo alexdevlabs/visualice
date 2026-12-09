@@ -21,14 +21,14 @@ const { toViewerData } = await import("../src/crawl/orchestrator");
  * iOS app and writes the run itself, with no visualice code involved. These tests hold
  * those scripts to the run format the viewer reads, so a change on either side shows up
  * here instead of as a blank canvas on someone's machine. The emulator and simulator
- * runs are manual (tests/fixture-android-native, tests/fixture-ios-native).
+ * runs are manual (samples/android, samples/ios).
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TEMPLATE = path.join(ROOT, "skills/visualice-native/references/android-template.sh");
-const FIXTURE = path.join(ROOT, "tests/fixture-android-native/visualice.android.sh");
+const FIXTURE = path.join(ROOT, "samples/android/visualice.android.sh");
 const IOS_TEMPLATE = path.join(ROOT, "skills/visualice-native/references/ios-template.sh");
-const IOS_FIXTURE = path.join(ROOT, "tests/fixture-ios-native/visualice.ios.sh");
+const IOS_FIXTURE = path.join(ROOT, "samples/ios/visualice.ios.sh");
 const MACHINERY = "# ---- The machinery";
 
 /** The node program `write_run` pipes in, between `node - <<'NODE'` and `NODE`. */

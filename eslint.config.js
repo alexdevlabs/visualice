@@ -16,10 +16,10 @@ export default tseslint.config(
       "node_modules/**",
       "coverage/**",
       ".visualice/**",
-      "tests/fixture/**",
-      "tests/fixture-src/**",
+      "samples/web/site/**",
+      "samples/web/src/**",
       // A CommonJS Electron main process, run by Electron rather than built.
-      "tests/fixture-electron/**",
+      "samples/electron/**",
     ],
   },
 

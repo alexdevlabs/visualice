@@ -1,5 +1,5 @@
-// Builds the Third Pour fixture: render every page into tests/fixture/, then compile
-// Tailwind (scanning the generated HTML) into tests/fixture/assets/tailwind.css.
+// Builds the Third Pour fixture: render every page into samples/web/site/, then compile
+// Tailwind (scanning the generated HTML) into samples/web/site/assets/tailwind.css.
 //
 //   npm run fixture:build
 //
@@ -14,8 +14,8 @@ import { page } from "./layout.mjs";
 import { allPages } from "./pages.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, "..", "..");
-const OUT = path.join(ROOT, "tests", "fixture");
+const ROOT = path.resolve(HERE, "..", "..", "..");
+const OUT = path.join(ROOT, "samples", "web", "site");
 
 async function main() {
   // Drop pages from the old fixture that the new structure replaces.
@@ -33,16 +33,16 @@ async function main() {
     await fs.writeFile(dest, page(p) + "\n");
   }
   console.log(`✓ wrote ${pages.length} pages`);
-  for (const p of pages) console.log(`  ${p.path.padEnd(34)} → tests/fixture/${p.file}`);
+  for (const p of pages) console.log(`  ${p.path.padEnd(34)} → samples/web/site/${p.file}`);
 
   // Compile Tailwind against the freshly written HTML.
   // Tailwind v4: all config lives in the input CSS (the CLI is @tailwindcss/cli).
   const bin = path.join(ROOT, "node_modules", ".bin", "tailwindcss");
   const args = [
     "-i",
-    "tests/fixture-src/tailwind.input.css",
+    "samples/web/src/tailwind.input.css",
     "-o",
-    "tests/fixture/assets/tailwind.css",
+    "samples/web/site/assets/tailwind.css",
     "--minify",
   ];
   console.log("\n› compiling tailwind…");
@@ -50,7 +50,7 @@ async function main() {
   if (res.status !== 0) {
     throw new Error(`tailwindcss exited with code ${res.status}`);
   }
-  console.log("✓ tests/fixture/assets/tailwind.css");
+  console.log("✓ samples/web/site/assets/tailwind.css");
 }
 
 main().catch((e) => {

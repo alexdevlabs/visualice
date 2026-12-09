@@ -7,7 +7,7 @@
  *   npm run site:preview   serve an existing build
  *
  * The demo is visualice's own catalogue of the bundled "Third Pour" fixture blog
- * (tests/fixture): crawled with the CLI, exported with `visualice export` to /demo/,
+ * (samples/web/site): crawled with the CLI, exported with `visualice export` to /demo/,
  * and the blog itself copied to /demo-site/ so the viewer's "Live page" links lead
  * somewhere real.
  */
@@ -23,7 +23,7 @@ const SITE = path.join(ROOT, "site");
 const DIST = path.join(SITE, ".vitepress", "dist");
 const PUBLIC = path.join(SITE, "public");
 const WORK = path.join(SITE, ".vitepress", ".demo");
-const FIXTURE = path.join(ROOT, "tests", "fixture");
+const FIXTURE = path.join(ROOT, "samples", "web", "site");
 
 /** Where Pages serves the site. Must match `base` in site/.vitepress/config.mts. */
 const BASE = "/visualice/";

@@ -15,7 +15,7 @@ import { silent, tempDir } from "./helpers";
  * with hash routes, a dialog and a button that writes to a server.
  */
 
-const FIXTURE = path.resolve(import.meta.dirname, "..", "fixture-electron");
+const FIXTURE = path.resolve(import.meta.dirname, "..", "..", "samples", "electron");
 // Electron's sandbox helper needs setuid root, which a CI runner's checkout doesn't have.
 const args = process.platform === "linux" ? ["--no-sandbox"] : [];
 

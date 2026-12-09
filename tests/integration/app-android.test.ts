@@ -11,10 +11,10 @@ import { silent, tempDir } from "./helpers";
 /**
  * An Android app's WebView crawled end to end on an emulator. Needs a running
  * emulator (or device) on adb, so it only runs when VISUALICE_ANDROID=1: CI has a
- * job that starts one. The fixture APK is built by tests/fixture-android/build.sh.
+ * job that starts one. The fixture APK is built by samples/android-webview/build.sh.
  */
 
-const APK = path.resolve(import.meta.dirname, "..", "fixture-android", "fixture.apk");
+const APK = path.resolve(import.meta.dirname, "../../samples/android-webview/fixture.apk");
 
 const configFor = (out: string, over: Record<string, unknown> = {}, rest = {}): Config =>
   parseConfig(

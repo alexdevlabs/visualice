@@ -1,7 +1,7 @@
 /* Tailwind v4, configured in CSS. Only the GENERATED html is scanned (build.mjs
    writes it before invoking the CLI) — not the rest of the repo. */
 @import "tailwindcss" source(none);
-@source "../fixture/**/*.html";
+@source "../site/**/*.html";
 
 @plugin "@tailwindcss/typography";
 @plugin "@tailwindcss/forms";

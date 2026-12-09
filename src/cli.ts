@@ -68,7 +68,7 @@ import { appHost, closeAppHosts } from "./crawl/app/host";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(HERE, "..");
-const FIXTURE_DIR = path.join(PROJECT_ROOT, "tests", "fixture");
+const FIXTURE_DIR = path.join(PROJECT_ROOT, "samples", "web", "site");
 
 /** Explicit --config wins; otherwise a visualice.config.* in the cwd is picked up. */
 async function resolveConfigPath(flags: Flags): Promise<string | undefined> {
