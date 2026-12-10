@@ -16,10 +16,10 @@
 set -euo pipefail
 
 # ---- The app -----------------------------------------------------------------
-BUNDLE="com.visualice.nativefixture"  # bundle identifier of the build being shot
-APP="build/Fixture.app"        # the Simulator build (.app), installed before each run
+BUNDLE="com.visualice.thirdpour"  # bundle identifier of the build being shot
+APP="build/ThirdPour.app"      # the Simulator build (.app), installed before each run
 SITE="$BUNDLE-ios"             # folder under .visualice/sites/, and the viewer's site name
-TITLE="Native fixture"            # shown in the viewer
+TITLE="Third Pour (iOS)"       # shown in the viewer
 KEEP_DATA=0                    # 1 = don't reinstall the app before each screen (signed in)
 APPEARANCE=light               # light or dark
 
@@ -58,26 +58,50 @@ before_each() {
 # different way on a tablet:
 #   if [ "$DEVICE" = tablet ]; then tap label "Sidebar"; fi
 # tap, type_text, key, wait_for and swipe need AXe.
-home()          { open_link "vcfixture://fixture/home"; }
-settings()      { open_link "vcfixture://fixture/settings"; }
-sign_out()      { settings; tap label "Sign out"; wait_for label "Sign out?"; }
-profile()       { open_link "vcfixture://fixture/profile"; }
-profile_empty() { profile; tap label "Save"; wait_for label "Name can't be empty"; }
-# About has no link: tap through from Home.
-about()         { home; tap label "About"; wait_for label "Native fixture 1.0"; }
+# Sign in types into the form (a placeholder is a field's value, not its label); the app
+# then stays signed in across the relaunch every open_link does (the flag is in
+# UserDefaults).
+sign_in()         { open_app; tap value "Email"; type_text "mara@example.com"
+                    tap value "Password"; type_text "espresso"; tap label "Sign in"; wait_for label "Brews"; }
+sign_in_page()    { open_app; wait_for value "Email"; }
+sign_in_missing() { sign_in_page; tap label "Sign in"; wait_for label "Enter your email"; }
+brews()           { sign_in; }
+brews_sort()      { brews; tap label "Sort"; wait_for label "Rating"; }
+brews_new()       { brews; tap label "New brew"; wait_for label "Method"; }
+brew()            { sign_in; open_link "thirdpour://brews/1"; wait_for label "Tasting notes"; }
+brew_more()       { brew; tap label "More"; wait_for label "Duplicate"; }
+brew_delete()     { brew_more; tap label "Delete"; wait_for label "Delete this brew?"; }
+saved()           { sign_in; tap label "Saved"; wait_for label "Nothing saved yet"; }
+profile()         { sign_in; tap label "Profile"; wait_for label "Display name"; }
+profile_empty()   { profile; tap label "Save"; wait_for label "Name can't be empty"; }
+settings()        { sign_in; open_link "thirdpour://settings"; wait_for label "Notifications"; }
+sign_out()        { settings; tap label "Sign out"; wait_for label "Sign out?"; }
+# About has no link: tap through from Settings.
+about()           { settings; tap label "About"; wait_for label "Third Pour 1.0"; }
 
 # route <url> <title>, then a `state <id> <kind> <label> <function>` line per state.
 # Kinds: default, modal, menu, drawer, tab, popover, toast, validation, other.
 screens() {
-  route / "Home"
-  state default default "Home" home
-  route /settings "Settings"
-  state default default "Settings" settings
-  state sign-out-alert modal "Sign out? alert" sign_out
+  route /sign-in "Sign in"
+  state default default "Sign in" sign_in_page
+  state missing validation "Missing email and password" sign_in_missing
+  route /brews "Brews"
+  state default default "Brews" brews
+  state sort menu "Sort menu" brews_sort
+  state new-brew modal "New brew sheet" brews_new
+  route /brews/1 "Guji Natural"
+  state default default "Guji Natural" brew
+  state more menu "More menu" brew_more
+  state delete modal "Delete this brew? alert" brew_delete
+  route /saved "Saved"
+  state default default "Nothing saved yet" saved
   route /profile "Profile"
   state default default "Profile" profile
   state empty-name validation "Empty name error" profile_empty
-  route /about "About"
+  route /settings "Settings"
+  state default default "Settings" settings
+  state sign-out-alert modal "Sign out? alert" sign_out
+  route /settings/about "About"
   state default default "About" about
 }
 

@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>com.visualice.nativefixture</string>
+  <string>com.visualice.thirdpour</string>
   <key>CFBundleExecutable</key>
-  <string>Fixture</string>
+  <string>ThirdPour</string>
   <key>CFBundleName</key>
-  <string>Native fixture</string>
+  <string>Third Pour</string>
   <key>CFBundleDisplayName</key>
-  <string>Fixture</string>
+  <string>Third Pour</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -51,10 +51,10 @@
   <array>
     <dict>
       <key>CFBundleURLName</key>
-      <string>com.visualice.nativefixture</string>
+      <string>com.visualice.thirdpour</string>
       <key>CFBundleURLSchemes</key>
       <array>
-        <string>vcfixture</string>
+        <string>thirdpour</string>
       </array>
     </dict>
   </array>

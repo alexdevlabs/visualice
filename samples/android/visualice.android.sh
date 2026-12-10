@@ -15,10 +15,10 @@
 set -euo pipefail
 
 # ---- The app -----------------------------------------------------------------
-PKG="com.visualice.nativefixture"  # applicationId of the build being shot
-APK="fixture.apk"              # a debug APK to install first; empty = already installed
+PKG="com.visualice.thirdpour"  # applicationId of the build being shot
+APK="thirdpour.apk"            # a debug APK to install first; empty = already installed
 SITE="$PKG"                    # folder under .visualice/sites/, and the viewer's site name
-TITLE="Native fixture"            # shown in the viewer
+TITLE="Third Pour (Android)"   # shown in the viewer
 KEEP_DATA=0                    # 1 = don't clear the app's data before each screen (signed in)
 
 # Device sizes: "<name> <width px> <height px> <density dpi>". A phone and a tablet by
@@ -52,27 +52,50 @@ before_each() {
 # $DEVICE is the device being shot (its name in DEVICES), for a screen reached a
 # different way on a tablet:
 #   if [ "$DEVICE" = tablet ]; then tap desc "Open navigation drawer"; fi
-home()          { open_link "visualice-native://fixture/home"; }
-settings()      { open_link "visualice-native://fixture/settings"; }
-sign_out()      { settings; tap text "Sign out"; wait_for text "Sign out?"; }
-profile()       { open_link "visualice-native://fixture/profile"; }
+# Sign in types into the form (an empty field's hint is its text); the app then stays
+# signed in for the links that follow (the flag is in its preferences).
+sign_in()         { open_app; tap text "Email"; type_text "mara@example.com"
+                    tap text "Password"; type_text "espresso"; tap text "Sign in"; wait_for text "Brews"; }
+sign_in_page()    { open_app; wait_for text "Email"; }
+sign_in_missing() { sign_in_page; tap text "Sign in"; wait_for text "Enter your email"; }
+brews()           { sign_in; }
+brews_sort()      { brews; tap desc "Sort"; wait_for text "Rating"; }
+brews_new()       { brews; tap desc "New brew"; wait_for text "Method"; }
+brew()            { sign_in; open_link "thirdpour://brews/1"; wait_for text "Tasting notes"; }
+brew_more()       { brew; tap desc "More options"; wait_for text "Duplicate"; }
+brew_delete()     { brew_more; tap text "Delete"; wait_for text "Delete this brew?"; }
+saved()           { sign_in; tap text "Saved"; wait_for text "Nothing saved yet"; }
+profile()         { sign_in; tap text "Profile"; wait_for text "mara@example.com"; }
 # An EditText error popup is not in the UI dump: pause, and check the shot by eye.
-profile_empty() { profile; tap text "Save"; pause 1; }
-# About has no deep link and isn't exported: tap through from Home.
-about()         { home; tap text "About"; wait_for text "Native fixture 1.0"; }
+profile_empty()   { profile; tap text "Save"; pause 1; }
+settings()        { sign_in; open_link "thirdpour://settings"; wait_for text "Notifications"; }
+sign_out()        { settings; tap text "Sign out"; wait_for text "Sign out?"; }
+# About has no link and isn't exported: tap through from Settings.
+about()           { settings; tap text "About"; wait_for text "Third Pour 1.0"; }
 
 # route <url> <title>, then a `state <id> <kind> <label> <function>` line per state.
 # Kinds: default, modal, menu, drawer, tab, popover, toast, validation, other.
 screens() {
-  route / "Home"
-  state default default "Home" home
-  route /settings "Settings"
-  state default default "Settings" settings
-  state sign-out-dialog modal "Sign out? dialog" sign_out
+  route /sign-in "Sign in"
+  state default default "Sign in" sign_in_page
+  state missing validation "Missing email and password" sign_in_missing
+  route /brews "Brews"
+  state default default "Brews" brews
+  state sort menu "Sort menu" brews_sort
+  state new-brew modal "New brew sheet" brews_new
+  route /brews/1 "Guji Natural"
+  state default default "Guji Natural" brew
+  state more menu "More menu" brew_more
+  state delete modal "Delete this brew? dialog" brew_delete
+  route /saved "Saved"
+  state default default "Nothing saved yet" saved
   route /profile "Profile"
   state default default "Profile" profile
   state empty-name validation "Empty name error" profile_empty
-  route /about "About"
+  route /settings "Settings"
+  state default default "Settings" settings
+  state sign-out-dialog modal "Sign out? dialog" sign_out
+  route /settings/about "About"
   state default default "About" about
 }
 
