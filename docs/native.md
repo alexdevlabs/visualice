@@ -1,17 +1,14 @@
-# Native apps
+# How native capture works
 
-visualice can catalogue a native **Android** or **iOS** app: Kotlin, Java, Jetpack
-Compose, Swift, SwiftUI, UIKit, React Native, Flutter, .NET MAUI, or any other stack
-that builds an APK or a Simulator app. There is no crawl command for it. An agent does
-the crawling, following the `visualice-native` skill, and the shots open in the same
-viewer as a website's.
+visualice catalogues a native [Android](platforms/android.md) or [iOS](platforms/ios.md)
+app with an agent, not a crawl command. The agent follows the `visualice-native` skill,
+and the shots open in the same viewer as a website's. This page is what the two have in
+common: the steps the agent takes, and the script it leaves behind. Each platform's page
+has what it needs, what it does to the device, and its limits.
 
 It only works on **an app whose source is in the project you're working in**. The
 agent reads the source to find every screen and how to open it, and builds the app
 itself. An app from a store, or one whose source you don't have, can't be catalogued.
-
-For an app whose screens are web pages (Electron, Capacitor, Ionic, Cordova), use
-[Crawling apps](apps.md) instead: the full crawler works on those.
 
 ## Get started
 
@@ -27,7 +24,8 @@ plain Markdown.
 
 The agent:
 
-1. checks the tools are there (below) and builds a debug build;
+1. checks the tools are there (what [Android](platforms/android.md#what-it-needs) and
+   [iOS](platforms/ios.md#what-it-needs) need) and builds a debug build;
 2. reads the source for the screens and how to reach each from a cold start: a deep
    link, a direct way in such as an exported activity or a launch argument, or a tap
    path from the first screen;
@@ -39,24 +37,6 @@ The agent:
 5. shoots each screen on its own, **looks at every shot**, and fixes the script until
    each one shows the right screen with nothing in the way;
 6. shoots everything on a phone and a tablet, and opens the viewer.
-
-## What it needs
-
-**Android**, on macOS or Linux:
-
-- the Android SDK's `adb`, and an emulator or a phone connected over USB;
-- what the project needs to build (a JDK, Flutter, Node for React Native, …).
-
-**iOS**, on macOS only:
-
-- Xcode, with an iOS Simulator runtime;
-- [AXe](https://github.com/cameroncooke/AXe) (`brew install cameroncooke/axe/axe`) for
-  any screen that needs a tap. Without it, only screens that open from a URL or launch
-  arguments can be shot.
-
-Both need Node, which the script uses to write the run. On Linux, ImageMagick makes the
-thumbnails the viewer zooms out with (macOS has `sips` built in); without it the
-viewer uses the full shots.
 
 ## The script
 
@@ -85,31 +65,3 @@ visualice serve --site=<site> --open           # view it
 After code changes, build and run the script again: each run sits next to the earlier
 ones, and the viewer's version picker switches between them. A rerun shoots everything
 again; it doesn't make a change catalogue the way `visualice update` does for a site.
-
-## What it does to the device
-
-**Android.** Each screen starts with the app's data cleared, so it opens like a fresh
-install (`KEEP_DATA=1` keeps a signed-in session). One emulator stands in for every
-device size: the script changes the screen size and density for each, turns off
-animations, sets a clean status bar and switches to gesture navigation. It puts all of
-that back when it ends, even when it fails. On a personal phone the agent asks before
-clearing data.
-
-**iOS.** The script shoots on simulators of its own ("visualice phone (iPhone 17 Pro)",
-"visualice tablet (iPad Pro 13-inch (M5))"), created the first time and kept for the
-next run, so your own simulators are never touched. Each screen starts from a fresh
-install with the keychain reset. The simulators are shut down when the script ends.
-
-## Limits
-
-- A screen needs a way in from a cold start. When one has none, the agent says so and
-  can suggest a debug-only deep link, but changes the app's code only with your yes.
-- Taps find elements by their accessibility label, identifier or text. UIs drawn on a
-  canvas (games, Unity, Flutter without semantics) can be opened by deep link but not
-  tapped by label.
-- iOS universal links often don't verify on a Simulator; the custom URL scheme works.
-- Flutter's Simulator builds are debug builds, so the DEBUG banner shows unless the app
-  turns it off.
-- On an Android tablet the launcher's taskbar stays along the bottom of the shots, and
-  an iPad's status bar shows today's date.
-- Native desktop apps (macOS, Windows, Linux) aren't supported yet.

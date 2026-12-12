@@ -93,8 +93,9 @@ cache) next to the config and routes file.
 ## Docs
 
 - [Crawling][crawling]: commands, the routes file, discovery, output layout
-- [Crawling apps][apps]: Electron desktop apps and Android WebView apps (experimental)
-- [Native apps][native]: native Android and iOS apps in your own project, shot by your agent
+- Platforms: [websites][websites], [Electron desktop apps][electron] and
+  [Android WebView apps][webview] (experimental), and native [Android][android] and
+  [iOS][ios] apps in your own project, shot by your agent ([how][native])
 - [Configuration][config]: every option worth knowing, other browsers, component shots,
   accessibility
 - [The viewer][viewer]: navigation, view modes, full screen, shortcuts, sharing
@@ -121,7 +122,11 @@ MIT, see [`LICENSE`](LICENSE). The viewer bundles the Figtree and IBM Plex Mono 
 under the SIL Open Font License 1.1; their licence texts ship in `viewer/dist/licenses/`.
 
 [crawling]: docs/crawling.md
-[apps]: docs/apps.md
+[websites]: docs/platforms/websites.md
+[electron]: docs/platforms/electron.md
+[webview]: docs/platforms/android-webview.md
+[android]: docs/platforms/android.md
+[ios]: docs/platforms/ios.md
 [native]: docs/native.md
 [config]: docs/configuration.md
 [viewer]: docs/viewer.md

@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
 import ClaimArt from "./ClaimArt.vue";
+import DemoMenu from "./DemoMenu.vue";
 
 /**
  * The home page: a split hero with the viewer's grid (a row per state, a column per
@@ -147,6 +148,16 @@ async function copy(text: string, i: number) {
   copiedTimer = setTimeout(() => (copied.value = null), 1600);
 }
 
+// Everything visualice can catalogue, in the hero under the buttons. Electron and Android
+// WebView are experimental (docs/platforms/); native desktop apps aren't supported yet.
+const targets = [
+  { id: "web", name: "Websites" },
+  { id: "electron", name: "Electron desktop apps" },
+  { id: "webview", name: "Android WebView apps" },
+  { id: "android", name: "Android apps" },
+  { id: "ios", name: "iOS apps" },
+];
+
 // A row per state (default, menu open, form error, cart with items), a column per device.
 const rows = [
   { id: "default", tiles: ["page", "page", "page"] },
@@ -160,19 +171,50 @@ const rows = [
   <div class="vh">
     <section class="vh-hero">
       <div class="vh-copy">
-        <h1>See every screen of your site at once.</h1>
+        <h1>See every screen<br />at once.</h1>
         <p class="vh-lede">
-          Every page and every state, on every device, laid out on one canvas you can zoom through.
-          Works on websites, Electron and WebView apps, and native Android and iOS apps. Spot the
-          broken one before your users do.
+          Every page and state, on every device, on one canvas you can zoom through. Spot the broken
+          screen before users do.
         </p>
         <div class="vh-actions">
           <a class="vh-btn vh-btn-primary" :href="withBase('/guide/getting-started')"
             >Get started</a
           >
-          <a class="vh-btn vh-btn-ghost" :href="demo" target="_blank" rel="noopener"
-            >See the live demo</a
-          >
+          <DemoMenu />
+        </div>
+        <div class="vh-works">
+          <span id="vh-works-h" class="vh-eyebrow">Works on</span>
+          <ul aria-labelledby="vh-works-h">
+            <li v-for="t in targets" :key="t.id">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <template v-if="t.id === 'web'">
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path
+                    d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5M12 3.5C9.6 5.8 8.4 8.6 8.4 12s1.2 6.2 3.6 8.5"
+                  />
+                </template>
+                <template v-else-if="t.id === 'electron'">
+                  <rect x="3" y="4.5" width="18" height="12" rx="2" />
+                  <path d="M9 20h6M12 16.5V20" />
+                </template>
+                <template v-else-if="t.id === 'webview'">
+                  <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M9 12h6" />
+                </template>
+                <template v-else-if="t.id === 'android'">
+                  <rect x="6.5" y="2.5" width="11" height="19" rx="2" />
+                  <path d="M10.5 18.5h3" />
+                  <circle cx="12" cy="5.5" r="0.5" class="vh-works-dot" />
+                </template>
+                <template v-else>
+                  <rect x="6.5" y="2.5" width="11" height="19" rx="3" />
+                  <path d="M10.5 5.5h3M10 19h4" />
+                </template>
+              </svg>
+              {{ t.name }}
+            </li>
+          </ul>
         </div>
       </div>
 
@@ -364,7 +406,7 @@ const rows = [
   gap: 56px;
   align-items: center;
   padding-top: 72px;
-  padding-bottom: 96px;
+  padding-bottom: 88px;
 }
 .vh-copy {
   flex: 1 1 440px;
@@ -421,40 +463,45 @@ const rows = [
   border-color: var(--vp-c-text-1);
   color: var(--vp-c-text-1);
 }
-/* The grid, with the crawler on top */
+/* The grid, with the crawler on top: a little in from the right on wide screens */
+@media (min-width: 1100px) {
+  .vh-grid {
+    margin-right: 40px;
+  }
+}
 .vh-grid {
   position: relative;
   overflow: hidden;
-  flex: 1 1 520px;
+  flex: 0 1 440px;
   min-width: 0;
-  border-radius: 22px;
+  border-radius: 16px;
   background-color: var(--vc-canvas);
-  background-image: radial-gradient(var(--vc-dot) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
-  padding: 28px;
+  background-image: radial-gradient(var(--vc-dot) 1px, transparent 1px);
+  background-size: 15px 15px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 .vh-row {
   display: grid;
   grid-template-columns: 3fr 1.4fr 1fr;
-  gap: 14px;
+  gap: 10px;
   align-items: center;
 }
 .vh-tile {
-  height: 96px;
+  height: 69px;
   background: var(--vc-tile);
   border: 1px solid var(--vc-tile-line);
-  border-radius: 8px;
-  padding: 9px;
+  border-radius: 6px;
+  padding: 7px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .vh-bar {
-  height: 7px;
+  height: 5px;
   border-radius: 3px;
   background: var(--vc-bar);
   width: 85%;
@@ -467,7 +514,7 @@ const rows = [
   width: 45%;
 }
 .vh-menu .vh-bar:nth-child(2) {
-  height: 38px;
+  height: 27px;
   background: var(--vc-hot-soft);
 }
 .vh-menu .vh-bar.vh-title {
@@ -480,8 +527,8 @@ const rows = [
   width: 85%;
 }
 .vh-tile {
-  outline: 2.5px solid transparent;
-  outline-offset: 4px;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
   transition: outline-color 0.45s ease;
 }
 .vh-tile.vh-selected {
@@ -493,8 +540,8 @@ const rows = [
   top: 0;
   left: 0;
   z-index: 2;
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   offset-rotate: auto;
   pointer-events: none;
   animation: vh-wander linear infinite;
@@ -560,6 +607,59 @@ const rows = [
   }
   .vh-crawler {
     offset-distance: 8%;
+  }
+}
+
+/* Works on: under the buttons, a line icon per kind of target. Three across where the
+   column is wide, then two, then a list. */
+.vh-works {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--vc-line-strong);
+}
+.vh-works ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 14px 28px;
+}
+.vh-works li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--vp-c-text-1);
+}
+.vh-works svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vh-works .vh-works-dot {
+  fill: currentColor;
+}
+@container (max-width: 560px) {
+  .vh-works ul {
+    grid-template-columns: repeat(2, max-content);
+  }
+}
+@container (max-width: 360px) {
+  .vh-works ul {
+    grid-template-columns: 1fr;
   }
 }
 

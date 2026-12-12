@@ -4,7 +4,7 @@ pageClass: vh-page
 sidebar: false
 aside: false
 title: visualice
-titleTemplate: See every screen of your site at once
+titleTemplate: See every screen at once
 ---
 
 <Home />

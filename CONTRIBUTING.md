@@ -64,9 +64,22 @@ npm run site          # build it all, then serve it at http://localhost:4173/vis
 npm run site:dev      # the docs only, with hot reload
 ```
 
-The build also makes the live demo: it crawls the fixture blog, exports the viewer to
-`/demo/` and copies the blog to `/demo-site/`. `.github/workflows/pages.yml` builds and
-deploys it on every push to `main`.
+The build also makes the live demos: the fixture blog's catalogue at `/demo/` (with the
+blog itself copied to `/demo-site/`), and the Android and iOS samples' at `/demo-android/`
+and `/demo-ios/`. Each is a run, exported with the current viewer. Pages can't shoot the
+apps, so the three runs are kept as `site.zip`, `android.zip` and `ios.zip` on the
+[`demos` release](https://github.com/alexdevlabs/visualice/releases/tag/demos), and
+`.github/workflows/pages.yml` downloads them before it builds and deploys, on every push
+to `main`. To update a demo, re-shoot its sample (the native ones with their scripts),
+then:
+
+```bash
+npm run demos:pack     # zip the blog (crawled fresh) and the samples' latest runs
+npm run demos:upload   # replace the zips on the release (needs gh, signed in)
+```
+
+Locally, a build uses the zips in `site/.vitepress/demo-zips/` when they're there, and
+otherwise crawls the blog and exports each sample's latest run.
 
 ## Conventions
 

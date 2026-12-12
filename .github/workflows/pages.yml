@@ -1,6 +1,6 @@
 name: Pages
 
-# The docs site and its live demo (scripts/site.ts), deployed to
+# The docs site and its live demos (scripts/site.ts), deployed to
 # https://alexdevlabs.github.io/visualice/ on every push to main.
 
 on:
@@ -31,13 +31,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      # The demo is a real crawl of the bundled fixture.
-      - run: npx playwright install --with-deps chromium
+      # The demos' runs, made locally and kept on the `demos` release (npm run
+      # demos:upload): the build only exports them, so no browser is needed here.
+      - name: Download the demo runs
+        run: gh release download demos --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --dir site/.vitepress/demo-zips
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm run site:build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

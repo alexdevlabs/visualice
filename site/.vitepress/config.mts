@@ -8,17 +8,27 @@ import { defineConfig, type MarkdownRenderer } from "vitepress";
  */
 
 const REPO = "https://github.com/alexdevlabs/visualice";
-const DESCRIPTION = "See every screen of your site or app at once.";
+const DESCRIPTION =
+  "See every screen at once: every page and state of your website or app, on every device, on one canvas you can zoom through.";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
+/** Where Pages serves the site; a link to it from the repo's Markdown stays on this site. */
+const SITE_URL = "https://alexdevlabs.github.io/visualice/";
 
 /** Source file (repo-relative) → page. Everything else in the repo isn't a page. */
 const PAGES: Record<string, string> = {
   "site/index.md": "index.md",
   "site/guide/getting-started.md": "guide/getting-started.md",
+  "site/guide/samples.md": "guide/samples.md",
   "skills/visualice/references/explore-mode.md": "guide/explore.md",
   "docs/crawling.md": "guide/crawling.md",
-  "docs/apps.md": "guide/apps.md",
+  "docs/platforms/websites.md": "guide/websites.md",
+  "docs/platforms/electron.md": "guide/electron.md",
+  "docs/platforms/android-webview.md": "guide/android-webview.md",
+  "docs/platforms/android.md": "guide/android.md",
+  "docs/platforms/ios.md": "guide/ios.md",
   "docs/native.md": "guide/native.md",
+  // Where pages that moved used to be: each points at the pages that replaced it.
+  "site/guide/apps.md": "guide/apps.md",
   "skills/visualice/references/update-mode.md": "guide/updating.md",
   "docs/configuration.md": "guide/configuration.md",
   "skills/visualice/references/auth.md": "guide/auth.md",
@@ -42,6 +52,10 @@ function repoLinks(md: MarkdownRenderer) {
       for (const t of block.children ?? []) {
         if (t.type !== "link_open") continue;
         const href: string = t.attrGet("href") ?? "";
+        if (href.startsWith(SITE_URL)) {
+          t.attrSet("href", `/${href.slice(SITE_URL.length)}`);
+          continue;
+        }
         if (!href || /^([a-z]+:|#|\/)/i.test(href)) continue;
         const [file, hash] = href.split("#");
         const target = path.posix.normalize(path.posix.join(path.posix.dirname(from), file));
@@ -68,7 +82,9 @@ export default defineConfig({
     "AGENTS.md",
     "CLAUDE.md",
     "SECURITY.md",
+    "PLAN.md",
     "agents/**",
+    "samples/**",
     "commands/**",
     "skills/visualice/SKILL.md",
     "src/**",
@@ -82,7 +98,7 @@ export default defineConfig({
   rewrites: PAGES,
   cleanUrls: true,
   // The demo is added to the build output after VitePress runs (scripts/site.ts).
-  ignoreDeadLinks: [/^\/demo\//, /^\/demo-site\//],
+  ignoreDeadLinks: [/^\/demo(-site|-android|-ios)?\//],
   lastUpdated: true,
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: "/visualice/favicon.svg" }],
@@ -115,7 +131,14 @@ export default defineConfig({
     siteTitle: false, // drawn by the theme's Layout, with "lice" in the accent
     nav: [
       { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
-      { text: "Live demo", link: "/demo/", target: "_blank", rel: "noopener" },
+      {
+        text: "Live demos",
+        items: [
+          { text: "Website", link: "/demo/", target: "_blank", rel: "noopener" },
+          { text: "Android app", link: "/demo-android/", target: "_blank", rel: "noopener" },
+          { text: "iOS app", link: "/demo-ios/", target: "_blank", rel: "noopener" },
+        ],
+      },
       { text: "Changelog", link: "/changelog" },
     ],
     sidebar: [
@@ -127,11 +150,21 @@ export default defineConfig({
         ],
       },
       {
+        // The same targets, names and order as the home page's "Works on" list.
+        text: "Platforms",
+        items: [
+          { text: "Websites", link: "/guide/websites" },
+          { text: "Electron desktop apps", link: "/guide/electron" },
+          { text: "Android WebView apps", link: "/guide/android-webview" },
+          { text: "Android apps", link: "/guide/android" },
+          { text: "iOS apps", link: "/guide/ios" },
+        ],
+      },
+      {
         text: "Guide",
         items: [
           { text: "Crawling", link: "/guide/crawling" },
-          { text: "Crawling apps", link: "/guide/apps" },
-          { text: "Native apps", link: "/guide/native" },
+          { text: "How native capture works", link: "/guide/native" },
           { text: "Updating after code changes", link: "/guide/updating" },
           { text: "Configuration", link: "/guide/configuration" },
           { text: "Logging in", link: "/guide/auth" },
