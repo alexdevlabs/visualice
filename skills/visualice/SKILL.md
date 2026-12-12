@@ -68,7 +68,8 @@ SwiftUI, React Native, Flutter) of the app in the current project go to the
 `visualice-native` skill instead; native apps without their source can't be crawled:
 say so rather than trying. Everything else in this skill applies;
 the differences (routes named from the app's folder, one copy at a time, no login
-recipes) are in [`docs/apps.md`](../../docs/apps.md).
+recipes) are in [`docs/platforms/electron.md`](../../docs/platforms/electron.md) and
+[`docs/platforms/android-webview.md`](../../docs/platforms/android-webview.md).
 
 For large sites, confirm scope with the user and set `scope.include`/`exclude` globs,
 `scope.maxPages`, and `devices` in the config. A shop's hundred product pages are one

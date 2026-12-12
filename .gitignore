@@ -17,6 +17,7 @@ viewer/public/
 site/.vitepress/dist/
 site/.vitepress/cache/
 site/.vitepress/.demo/
+site/.vitepress/demo-zips/
 site/public/
 
 # local planning notes, never committed

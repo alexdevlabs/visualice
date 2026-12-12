@@ -61,6 +61,8 @@
     "site:dev": "tsx scripts/site.ts dev",
     "site:build": "tsx scripts/site.ts build",
     "site:preview": "tsx scripts/site.ts preview",
+    "demos:pack": "tsx scripts/site.ts pack",
+    "demos:upload": "tsx scripts/site.ts upload",
     "typecheck": "tsc --noEmit && tsc --noEmit -p viewer/tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

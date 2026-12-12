@@ -8,7 +8,7 @@
   in the current project: Kotlin, Java, Compose, Swift, SwiftUI, UIKit, React Native,
   Flutter, .NET MAUI, or anything else that builds an APK or a Simulator app. The agent
   reads the source for the screens and their deep links, picks the states worth a shot,
-  and shows you the plan before shooting. See [Native apps](docs/native.md).
+  and shows you the plan before shooting. See [Android apps](docs/platforms/android.md) and [iOS apps](docs/platforms/ios.md).
 - The crawl is the agent's, with the OS's own tools: `adb` on an emulator or phone, and
   the iOS Simulator with [AXe](https://github.com/cameroncooke/AXe) for taps. There's no
   new CLI command. The screens go into a script at the project root
@@ -30,7 +30,7 @@
   an **Android app whose screens are a WebView** (Capacitor, Ionic, Cordova, or a
   WebView of your own). Discovery, recipes, write blocking, `probe`, the report and the
   viewer work as they do for a site. Commands take no URL: the app's first page is the
-  start. See [Crawling apps](docs/apps.md).
+  start. See [Electron desktop apps](docs/platforms/electron.md) and [Android WebView apps](docs/platforms/android-webview.md).
 - **Electron:** `app.electron.executable` is a macOS `.app` bundle, the app's program,
   or the folder of an Electron project. Each shot starts a fresh copy with an empty
   profile in a temporary folder (or a copy of `profile`), so your own is never
