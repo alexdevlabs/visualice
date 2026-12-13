@@ -149,13 +149,15 @@ async function copy(text: string, i: number) {
 }
 
 // Everything visualice can catalogue, in the hero under the buttons. Electron and Android
-// WebView are experimental (docs/platforms/); native desktop apps aren't supported yet.
+// WebView are experimental (docs/platforms/); Windows and Linux desktop apps aren't
+// supported yet.
 const targets = [
   { id: "web", name: "Websites" },
   { id: "electron", name: "Electron desktop apps" },
   { id: "webview", name: "Android WebView apps" },
   { id: "android", name: "Android apps" },
   { id: "ios", name: "iOS apps" },
+  { id: "macos", name: "macOS apps" },
 ];
 
 // A row per state (default, menu open, form error, cart with items), a column per device.
@@ -206,6 +208,10 @@ const rows = [
                   <rect x="6.5" y="2.5" width="11" height="19" rx="2" />
                   <path d="M10.5 18.5h3" />
                   <circle cx="12" cy="5.5" r="0.5" class="vh-works-dot" />
+                </template>
+                <template v-else-if="t.id === 'macos'">
+                  <rect x="3" y="4.5" width="18" height="13" rx="2" />
+                  <path d="M3 8h18M5.5 6.3h.01M7.5 6.3h.01M9.5 6.3h.01M8.5 20.5h7" />
                 </template>
                 <template v-else>
                   <rect x="6.5" y="2.5" width="11" height="19" rx="3" />

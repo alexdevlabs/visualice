@@ -17,11 +17,11 @@ vi.mock("playwright", () => ({
 const { toViewerData } = await import("../src/crawl/orchestrator");
 
 /**
- * The visualice-native skill has the agent copy a shell script that shoots an Android or
- * iOS app and writes the run itself, with no visualice code involved. These tests hold
- * those scripts to the run format the viewer reads, so a change on either side shows up
- * here instead of as a blank canvas on someone's machine. The emulator and simulator
- * runs are manual (samples/android, samples/ios).
+ * The visualice-native skill has the agent copy a shell script that shoots an Android,
+ * iOS or macOS app and writes the run itself, with no visualice code involved. These
+ * tests hold those scripts to the run format the viewer reads, so a change on either
+ * side shows up here instead of as a blank canvas on someone's machine. The emulator,
+ * simulator and Mac runs are manual (samples/android, samples/ios, samples/macos).
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -29,6 +29,8 @@ const TEMPLATE = path.join(ROOT, "skills/visualice-native/references/android-tem
 const FIXTURE = path.join(ROOT, "samples/android/visualice.android.sh");
 const IOS_TEMPLATE = path.join(ROOT, "skills/visualice-native/references/ios-template.sh");
 const IOS_FIXTURE = path.join(ROOT, "samples/ios/visualice.ios.sh");
+const MAC_TEMPLATE = path.join(ROOT, "skills/visualice-native/references/macos-template.sh");
+const MAC_FIXTURE = path.join(ROOT, "samples/macos/visualice.macos.sh");
 const MACHINERY = "# ---- The machinery";
 
 /** The node program `write_run` pipes in, between `node - <<'NODE'` and `NODE`. */
@@ -114,7 +116,7 @@ afterEach(async () => {
 
 describe("the native screen script", () => {
   it("parses, in the templates and in the fixtures' copies", () => {
-    for (const file of [TEMPLATE, FIXTURE, IOS_TEMPLATE, IOS_FIXTURE]) {
+    for (const file of [TEMPLATE, FIXTURE, IOS_TEMPLATE, IOS_FIXTURE, MAC_TEMPLATE, MAC_FIXTURE]) {
       execFileSync("bash", ["-n", file]);
     }
   });
@@ -126,11 +128,92 @@ describe("the native screen script", () => {
     };
     expect(await tail(FIXTURE)).toBe(await tail(TEMPLATE));
     expect(await tail(IOS_FIXTURE)).toBe(await tail(IOS_TEMPLATE));
+    expect(await tail(MAC_FIXTURE)).toBe(await tail(MAC_TEMPLATE));
   });
 
-  it("writes the run the same way on Android and iOS", async () => {
+  it("writes the run the same way on Android, iOS and macOS", async () => {
     expect(await runWriter(IOS_TEMPLATE)).toBe(await runWriter(TEMPLATE));
+    expect(await runWriter(MAC_TEMPLATE)).toBe(await runWriter(TEMPLATE));
   });
+
+  it("writes a Mac app's window sizes as desktop devices", async () => {
+    await fs.mkdir(path.join(dir, "screenshots/home/default"), { recursive: true });
+    await fs.writeFile(path.join(dir, "screenshots/home/default/small.png"), pngHeader(2048, 1440));
+    await fs.writeFile(
+      path.join(dir, "shots.tsv"),
+      [
+        "/",
+        "Home",
+        "default",
+        "default",
+        "Home",
+        "small",
+        "screenshots/home/default/small.png",
+        "",
+      ].join("\t") + "\n",
+    );
+    execFileSync("node", ["-"], {
+      input: await runWriter(MAC_TEMPLATE),
+      env: {
+        ...process.env,
+        OUT: dir,
+        RUN_ID: "2026-12-13T06-07-43-000Z",
+        PLATFORM: "macos",
+        APP_ID: "com.example.app",
+        SITE: "com.example.app-macos",
+        TITLE: "Example",
+        // As the macOS script writes them: points × the screen's scale, at 160 × scale.
+        DEVICES_SPEC: "small 2048 1440 320\nlarge 2880 1800 320\n",
+        DESKTOP: "1",
+        ONLY_DEVICE: "",
+      },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const written = JSON.parse(await fs.readFile(path.join(dir, "viewer-data.json"), "utf8"));
+    expect(written.devices).toEqual([
+      { name: "small", width: 1024, height: 720, dpr: 2, mobile: false, touch: false },
+      { name: "large", width: 1440, height: 900, dpr: 2, mobile: false, touch: false },
+    ]);
+    expect(written.site).toMatchObject({
+      baseUrl: "macos-app://com.example.app",
+      framework: "macos",
+    });
+    expect(parseViewerData(written).tiles[0]).toMatchObject({
+      device: "small",
+      width: 2048,
+      height: 1440,
+    });
+  });
+
+  it("finds the macOS helper's source where the script looks for it", async () => {
+    // build_helper's own extraction, run on the template.
+    const script = await fs.readFile(MAC_TEMPLATE, "utf8");
+    const m = /^build_helper\(\) \{\n {2}local src hash\n {2}src=\$\((.*)\)\n/m.exec(script);
+    if (!m) throw new Error("no build_helper in the macOS template");
+    const src = execFileSync("bash", ["-c", m[1].replace('"$0"', '"$TEMPLATE"')], {
+      env: { ...process.env, TEMPLATE: MAC_TEMPLATE },
+      encoding: "utf8",
+    });
+    expect(src).toMatch(/^\/\/ vcax: /);
+    expect(src).toContain('case "press":');
+    expect(src.trimEnd().endsWith("}")).toBe(true);
+  });
+
+  // swiftc is only on a Mac; the Linux and Windows jobs skip this.
+  it.skipIf(process.platform !== "darwin")(
+    "builds the macOS helper",
+    async () => {
+      const script = await fs.readFile(MAC_TEMPLATE, "utf8");
+      const src = /^: <<'VCAX_SWIFT'\n([\s\S]*?)\nVCAX_SWIFT$/m.exec(script)![1];
+      await fs.writeFile(path.join(dir, "vcax.swift"), src);
+      execFileSync("swiftc", ["-o", path.join(dir, "vcax"), path.join(dir, "vcax.swift")], {
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const out = execFileSync(path.join(dir, "vcax"), ["scale"], { encoding: "utf8" });
+      expect(Number(out)).toBeGreaterThanOrEqual(1);
+    },
+    120_000,
+  );
 
   it("writes a run the viewer opens, the way a crawl's would be", async () => {
     const shot = async (file: string, w: number, h: number, extras = false) => {

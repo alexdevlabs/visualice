@@ -65,9 +65,10 @@ npm run site:dev      # the docs only, with hot reload
 ```
 
 The build also makes the live demos: the fixture blog's catalogue at `/demo/` (with the
-blog itself copied to `/demo-site/`), and the Android and iOS samples' at `/demo-android/`
-and `/demo-ios/`. Each is a run, exported with the current viewer. Pages can't shoot the
-apps, so the three runs are kept as `site.zip`, `android.zip` and `ios.zip` on the
+blog itself copied to `/demo-site/`), and the Android, iOS and Mac samples' at
+`/demo-android/`, `/demo-ios/` and `/demo-macos/`. Each is a run, exported with the
+current viewer. Pages can't shoot the apps, so the four runs are kept as `site.zip`,
+`android.zip`, `ios.zip` and `macos.zip` on the
 [`demos` release](https://github.com/alexdevlabs/visualice/releases/tag/demos), and
 `.github/workflows/pages.yml` downloads them before it builds and deploys, on every push
 to `main`. To update a demo, re-shoot its sample (the native ones with their scripts),

@@ -382,13 +382,13 @@ make_thumbs() {
 # crawl-map.json and viewer-data.json, from shots.tsv, in the shape visualice serve reads.
 write_run() {
   RUN_ID=$1 OUT=$OUT PLATFORM=android APP_ID=$PKG SITE=$SITE TITLE=$TITLE DEVICES_SPEC="$(printf '%s\n' "${DEVICES[@]}")" \
-    ONLY_DEVICE="${ONLY_DEVICE:-}" node - <<'NODE'
+    ONLY_DEVICE="${ONLY_DEVICE:-}" DESKTOP="${DESKTOP:-}" node - <<'NODE'
 const fs = require("fs"), path = require("path");
 const env = process.env, out = env.OUT;
 const devices = env.DEVICES_SPEC.trim().split("\n").map((l) => {
   const [name, w, h, dpi] = l.trim().split(/\s+/);
   const dpr = Number(dpi) / 160;
-  return { name, width: Math.round(w / dpr), height: Math.round(h / dpr), dpr, mobile: true, touch: true };
+  return { name, width: Math.round(w / dpr), height: Math.round(h / dpr), dpr, mobile: env.DESKTOP !== "1", touch: env.DESKTOP !== "1" };
 }).filter((d) => !env.ONLY_DEVICE || d.name === env.ONLY_DEVICE);
 const slug = (u) => u.replace(/^\/+|\/+$/g, "") || "home";
 const pngSize = (file) => {

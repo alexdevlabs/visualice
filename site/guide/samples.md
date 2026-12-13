@@ -12,3 +12,4 @@ one, its live catalogue:
 - [Android WebView apps](../../docs/platforms/android-webview.md#try-it)
 - [Android apps](../../docs/platforms/android.md#try-it)
 - [iOS apps](../../docs/platforms/ios.md#try-it)
+- [macOS apps](../../docs/platforms/macos.md#try-it)

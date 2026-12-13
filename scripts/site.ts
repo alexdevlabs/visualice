@@ -8,13 +8,13 @@
  *   npm run demos:pack     zip each demo's run into site/.vitepress/demo-zips/
  *   npm run demos:upload   attach those zips to the `demos` GitHub release
  *
- * Three demos, each a catalogue of one "Third Pour" sample exported with `visualice
- * export`: the blog (samples/web/site) at /demo/, the Android app at /demo-android/
- * and the iOS app at /demo-ios/. The blog itself is also copied to /demo-site/, so the
+ * Four demos, each a catalogue of one "Third Pour" sample exported with `visualice
+ * export`: the blog (samples/web/site) at /demo/, the Android app at /demo-android/,
+ * the iOS app at /demo-ios/ and the Mac app at /demo-macos/. The blog itself is also copied to /demo-site/, so the
  * viewer's "Live page" links lead somewhere real.
  *
- * Pages can't shoot them (the apps need an emulator and a simulator), so each demo's
- * run is zipped once (site.zip, android.zip, ios.zip) and kept on the `demos` release.
+ * Pages can't shoot them (the apps need an emulator, a simulator and a Mac), so each
+ * demo's run is zipped once (site.zip, android.zip, ios.zip, macos.zip) and kept on the `demos` release.
  * The Pages build downloads the zips and only exports them, so the shots stay as they
  * were taken while the viewer around them is always the current one. To update them,
  * re-shoot the samples, then `npm run demos:pack && npm run demos:upload`.
@@ -48,7 +48,7 @@ const ZIPS = path.join(SITE, ".vitepress", "demo-zips");
 
 /** The demos: the zip each one's run is kept in, the site it was shot as, where it's served. */
 interface Demo {
-  name: "site" | "android" | "ios";
+  name: "site" | "android" | "ios" | "macos";
   site: string;
   out: string;
 }
@@ -56,6 +56,7 @@ const DEMOS: Demo[] = [
   { name: "site", site: DEMO_SITE, out: "demo" },
   { name: "android", site: "com.visualice.thirdpour", out: "demo-android" },
   { name: "ios", site: "com.visualice.thirdpour-ios", out: "demo-ios" },
+  { name: "macos", site: "com.visualice.thirdpour-macos", out: "demo-macos" },
 ];
 
 function run(pkg: string, args: string[], cwd = ROOT): Promise<void> {

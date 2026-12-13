@@ -6,8 +6,9 @@ blocking, probes and the viewer work the way they do for a [website](websites.md
 is experimental: it rests on Playwright's Electron support, which Playwright itself marks
 experimental.
 
-Native desktop apps (macOS, Windows, Linux apps not built with Electron) aren't supported
-yet.
+A native Mac app (SwiftUI, AppKit, …) in your own project is catalogued by an agent
+instead: see [macOS apps](macos.md). Native Windows and Linux desktop apps aren't
+supported yet.
 
 ## Get started
 
