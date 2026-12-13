@@ -56,8 +56,11 @@ switches the whole Mac for the run and back at the end; the agent asks before se
 ## Screen sizes
 
 The script shoots the app's window at two sizes, `small` (1024×720) and `large`
-(1440×900), at the main display's scale. A screen in a window of its own (Settings, an
-inspector, a timer) is shot as that window, with any open menu or popover around it.
+(1440×900), at the main display's scale. On a screen too small for a size (`large` on
+a 13-inch MacBook Air with the default display setting), the window is made as big as
+fits below the menu bar, and the run records that size. A screen in a window of its own
+(Settings, an inspector, a timer) is shot as that window, with any open menu or popover
+around it.
 
 ## Limits
 

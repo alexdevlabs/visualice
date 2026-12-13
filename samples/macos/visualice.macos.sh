@@ -30,8 +30,9 @@ APPEARANCE=""                  # "" = as the Mac is; light or dark switches the 
                                # for the run and back after (ask the user first)
 
 # Devices: "<name> <width> <height>", the window's size in points. The viewer shows a
-# column per device. A window that can't be that size (a fixed-size window, a screen
-# too small) is shot at the size it takes.
+# column per device. A size bigger than the screen (below its menu bar) is cut down to
+# fit, and the run records the size shot. A window that can't be that size (a
+# fixed-size window) is shot at the size it takes.
 DEVICES=(
   "small 1024 720"
   "large 1440 900"
@@ -196,7 +197,7 @@ open_app() {
   window_of >/dev/null
   to_front
   local got
-  got=$(vcax size "$W" "$H" 20 40) || fail "could not size the window"
+  got=$(vcax size "$W" "$H" "$WX" "$WY") || fail "could not size the window"
   [ "$got" = "$W $H" ] || [ -n "${SIZE_WARNED:-}" ] ||
     { echo "  ! the window took $got, not $W $H" >&2; SIZE_WARNED=1; }
   settle || true
@@ -208,7 +209,7 @@ open_link() {
   open -a "$RUN_APP" "$1" || fail "could not open $1"
   sleep 0.5
   to_front
-  vcax size "$W" "$H" 20 40 >/dev/null || true
+  vcax size "$W" "$H" "$WX" "$WY" >/dev/null || true
   settle || true
 }
 menu() { to_front; vcax menu "$@" >/dev/null || exit 1; }
@@ -256,8 +257,9 @@ scroll() { vcax scroll "$@" || exit 1; settle 4 || true; }
 # n percent of a size, as whole points (n may have decimals: 7.5).
 pct() { awk -v s="$1" -v n="$2" 'BEGIN { printf "%d", s * n / 100 }'; }
 tap_at() {
-  local id x y w h scale
-  read -r id x y w h scale <<<"$(window_of)"
+  local id x y w h scale win
+  win=$(window_of) || exit 1
+  read -r id x y w h scale <<<"$win"
   to_front
   vcax click $(( x + $(pct "$w" "$1") )) $(( y + $(pct "$h" "$2") )) || exit 1
   settle 4 || true
@@ -266,9 +268,10 @@ tap_at() {
 # The shot: the front window, or, when a menu or popover is open over it, the part of
 # the screen that holds both.
 grab() { # grab <file>
-  local id x y w h scale over
+  local id x y w h scale over win
   running || fail "the app quit (did it crash? see $LOG)"
-  read -r id x y w h scale <<<"$(window_of)"
+  win=$(window_of) || exit 1
+  read -r id x y w h scale <<<"$win"
   over=$(vcax overlays 2>/dev/null || true)
   if [ -n "$over" ]; then
     read -r x y w h <<<"$over"
@@ -307,9 +310,12 @@ fresh() {
 }
 
 # A state's function, in a subshell that says which app it left open, even on failure.
+# Any step that fails fails the state: run it as `set +e; out=$(run_state f); rc=$?`,
+# never in an `if` or with `||`, where bash would ignore the `set -e`.
 run_state() {
   trap 'echo "PID=$PID"' EXIT
-  "$1" 2>&1 || exit 1
+  set -e
+  "$1" 2>&1
   settle || echo "  ! window still changing after 4s; shooting anyway" >&2
 }
 
@@ -318,21 +324,22 @@ route() { ROUTE_URL=$1 ROUTE_TITLE=$2; }
 slug() { local s=${1#/}; s=${s%/}; [ -n "$s" ] && echo "$s" || echo home; }
 
 state() {
-  local id=$1 kind=$2 label=$3 fn=$4 rslug file out ok
+  local id=$1 kind=$2 label=$3 fn=$4 rslug file out rc ok=0
   [ -z "${ONLY:-}" ] || [ "$ONLY" = "$ROUTE_URL" ] || return 0
   rslug=$(slug "$ROUTE_URL")
   file="screenshots/$rslug/$id/$DEVICE.png"
   mkdir -p "$OUT/$(dirname "$file")"
   printf '  %s %s on %s… ' "$ROUTE_URL" "$id" "$DEVICE" >&2
   # A failed state gets one more try from a clean start before it counts as failed.
-  ok=0
   fresh
-  if out=$(run_state "$fn"); then ok=1; else
+  set +e; out=$(run_state "$fn"); rc=$?; set -e
+  if [ "$rc" != 0 ]; then
     PID=$(printf '%s\n' "$out" | sed -n 's/^PID=//p' | tail -1); quit_app
     printf 'retrying… ' >&2
     fresh
-    out=$(run_state "$fn") && ok=1
+    set +e; out=$(run_state "$fn"); rc=$?; set -e
   fi
+  [ "$rc" != 0 ] || ok=1
   # The function ran in a subshell: take over the app it opened.
   PID=$(printf '%s\n' "$out" | sed -n 's/^PID=//p' | tail -1)
   if [ "$ok" = 1 ] && [ -n "$PID" ] && out=$( { to_front && grab "$OUT/$file"; } 2>&1); then
@@ -341,7 +348,8 @@ state() {
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n' "$ROUTE_URL" "$ROUTE_TITLE" "$id" "$kind" "$label" "$DEVICE" "$file" >>"$OUT/shots.tsv"
   else
     [ -n "$PID" ] || out="the state's function opened no app (call open_app or open_link first)"
-    out=$(printf '%s\n' "$out" | grep -v '^PID=' | tail -1); out=${out//$'\t'/ }
+    out=$(printf '%s\n' "$out" | grep -v '^PID=' | tail -1 || true); out=${out//$'\t'/ }
+    [ -n "$out" ] || out="a step of $fn failed without a message"
     printf 'FAILED: %s\n' "$out" >&2
     printf '%s\t%s\t%s\t%s\t%s\t%s\t\t%s\n' "$ROUTE_URL" "$ROUTE_TITLE" "$id" "$kind" "$label" "$DEVICE" "$out" >>"$OUT/shots.tsv"
   fi
@@ -398,13 +406,26 @@ main() {
   # The app's own output, for when it crashes: kept out of the run, which may be shared.
   mkdir -p .visualice/macos; LOG="$(pwd)/.visualice/macos/app.log"; : >"$LOG"
 
+  # Each window size as it is shot: cut down to fit below the menu bar of the screen,
+  # with the window placed a little in from its top left when there's room.
+  local top sw sh fw fh x y
+  read -r top sw sh <<<"$("$VCAX" screen)"
+  SHOT_SIZES=()
+  for spec in "${DEVICES[@]}"; do
+    read -r name w h <<<"$spec"
+    fw=$(( w < sw ? w : sw )) fh=$(( h < sh ? h : sh ))
+    [ "$fw $fh" = "$w $h" ] ||
+      echo "! $name: $w×$h is bigger than this screen ($sw×$sh below the menu bar): shooting it at $fw×$fh" >&2
+    SHOT_SIZES+=("$name $fw $fh $(( sw - fw < 20 ? sw - fw : 20 )) $(( top + (sh - fh < 16 ? sh - fh : 16) ))")
+  done
+
   trap restore EXIT
   prepare_app
   set_appearance
-  for spec in "${DEVICES[@]}"; do
-    read -r name w h <<<"$spec"
+  for spec in "${SHOT_SIZES[@]}"; do
+    read -r name w h x y <<<"$spec"
     [ -z "${ONLY_DEVICE:-}" ] || [ "$ONLY_DEVICE" = "$name" ] || continue
-    DEVICE=$name W=$w H=$h SIZE_WARNED=""
+    DEVICE=$name W=$w H=$h WX=$x WY=$y SIZE_WARNED=""
     printf '%s: %s×%s\n' "$name" "$w" "$h" >&2
     screens
   done
@@ -416,7 +437,7 @@ main() {
   make_thumbs
   # The devices in pixels at the screen's scale (2 on a Retina display), as the run has them.
   scale=$("$VCAX" scale)
-  DEVICES_SPEC=$(for spec in "${DEVICES[@]}"; do read -r name w h <<<"$spec"
+  DEVICES_SPEC=$(for spec in "${SHOT_SIZES[@]}"; do read -r name w h x y <<<"$spec"
     echo "$name $(( w * scale )) $(( h * scale )) $(( scale * 160 ))"; done) DESKTOP=1 write_run "$run_id"
   ln -sfn "$run_id" ".visualice/sites/$SITE/runs/latest"
   echo "run: $OUT" >&2
@@ -600,7 +621,11 @@ func find(_ app: AXUIElement, _ by: String, _ want: String) -> AXUIElement? {
     guard let n = Int(want), n >= 1, n <= f.count else { return nil }
     return f[n - 1]
   }
-  let hits = els.filter { hit($0, by, want) }
+  // A window matches by its title only when nothing in it does: pressing a window
+  // clicks its middle.
+  var hits = els.filter { hit($0, by, want) }
+  let inside = hits.filter { role($0) != "AXWindow" }
+  if !inside.isEmpty { hits = inside }
   let on = hits.filter(enabled)
   return on.first { !textRoles.contains(role($0)) } ?? on.first ?? hits.first
 }
@@ -750,6 +775,12 @@ if args[1] == "scale" {  // the main screen's scale: 2 on a Retina display
   print(Int(NSScreen.screens.first?.backingScaleFactor ?? 1))
   exit(0)
 }
+if args[1] == "screen" {  // the main screen below its menu bar: "<menu bar height> <w> <h>"
+  guard let s = NSScreen.screens.first else { die("no screen") }
+  let top = Int(s.frame.maxY - s.visibleFrame.maxY)
+  print("\(top) \(Int(s.frame.width)) \(Int(s.frame.height) - top)")
+  exit(0)
+}
 guard args.count >= 3, let pid = pid_t(args[2]) else { die("usage: vcax <command> <pid> ...", 2) }
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetMessagingTimeout(app, 5)
@@ -762,10 +793,12 @@ switch args[1] {
 case "window":
   guard let w = mainWindow(app, pid) else { exit(1) }
   print("\(w[kCGWindowNumber as String]!) \(rect(bounds(w))) \(screenScale(bounds(w)))")
-case "overlays":  // menus and other windows over the main one: their union with it, or nothing
+case "overlays":  // menus and popovers over the main window: their union with it, or nothing.
+  // Only those touching it: a floating panel elsewhere would widen the shot to whatever
+  // lies between.
   guard let w = mainWindow(app, pid) else { exit(1) }
-  let main = bounds(w)
-  let over = cgWindows(pid, onScreen: true).filter { layer($0) > 0 && layer($0) < 1000 && bounds($0).height > 4 && !(bounds($0).minY == 0 && bounds($0).height < 40) }
+  let main = bounds(w), near = main.insetBy(dx: -8, dy: -8)
+  let over = cgWindows(pid, onScreen: true).filter { layer($0) > 0 && layer($0) < 1000 && bounds($0).height > 4 && !(bounds($0).minY == 0 && bounds($0).height < 40) && bounds($0).intersects(near) }
   if !over.isEmpty { print(rect(over.map(bounds).reduce(main) { $0.union($1) })) }
 case "size":  // size <pid> <w> <h> <x> <y>: the focused window; prints the size it took
   guard let fw = attr(app, kAXFocusedWindowAttribute) ?? (attr(app, kAXWindowsAttribute) as? [AXUIElement])?.first else { die("no window") }

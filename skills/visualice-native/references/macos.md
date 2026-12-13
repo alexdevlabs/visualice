@@ -135,11 +135,13 @@ one element per line: `Button "New brew"`, `TextField "Brew name" id=brew-name`,
 
 Each device in `DEVICES` is a window size in points; the shot is the window at the
 screen's scale (2048×1440 for a 1024×720 window on a Retina display), title bar
-included, without its shadow. A window that can't take the size (a fixed-size Settings
-window, a minimum size, a screen smaller than the size) is shot at the size it takes;
-the script says so once per device. A sheet, a popover and a menu inside the window are
-in the shot; a menu that reaches past the window is shot with the part of the screen
-around it.
+included, without its shadow. A size bigger than the screen below its menu bar is cut
+down to fit before the run starts, and the run records the size shot; the script says
+so. A window that can't take the size (a fixed-size Settings window, a minimum size) is
+shot at the size it takes; the script says so once per device. A sheet, a popover and a
+menu inside the window are in the shot; a menu that reaches past the window is shot
+with the part of the screen around it (other windows of the app away from the main one
+are left out).
 
 The shot is the app's front window. A screen in a second window (a timer, an
 inspector window, Settings) that opens behind the main one is brought forward with
