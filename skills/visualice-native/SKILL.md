@@ -1,6 +1,6 @@
 ---
 name: visualice-native
-description: Catalogue every screen of a native Android or iOS app that is the current project (Kotlin, Java, Jetpack Compose, Swift, SwiftUI, UIKit, React Native, Flutter, .NET MAUI or any other stack that builds an APK or a Simulator app) — find its screens and deep links in the source, shoot each screen and state on phone and tablet sizes with adb or the iOS Simulator, and browse them on visualice's zoomable canvas. Use when the user wants to screenshot, visually catalogue or "see every screen" of the mobile app in the repo they're working in. Not for apps without their source, and not for websites or WebView apps (the visualice skill covers those).
+description: Catalogue every screen of a native Android, iOS or macOS app that is the current project (Kotlin, Java, Jetpack Compose, Swift, SwiftUI, UIKit, AppKit, React Native, Flutter, .NET MAUI, Qt or any other stack that builds an APK, a Simulator app or a Mac .app) — find its screens, deep links and menu items in the source, shoot each screen and state on phone and tablet sizes (adb, the iOS Simulator) or at window sizes (a Mac app), and browse them on visualice's zoomable canvas. Use when the user wants to screenshot, visually catalogue or "see every screen" of the mobile or Mac app in the repo they're working in. Not for apps without their source, and not for websites, Electron or WebView apps (the visualice skill covers those).
 ---
 
 # Visualice for native apps
@@ -13,15 +13,17 @@ the result in the visualice viewer. You do the crawling; there is no crawl comma
 Only for an app whose source is right here and that you can build. For an app the
 user doesn't have the source to, say native crawling needs the project's source and
 stop. A website, an Electron app or a WebView app (Capacitor, Ionic, Cordova) goes to
-the `visualice` skill instead. Native desktop apps aren't supported yet: say so rather
-than trying.
+the `visualice` skill instead. Windows and Linux desktop apps aren't supported yet: say
+so rather than trying.
 
-**Which platform:** Android (an APK, shot with adb on an emulator or device) and iOS (a
-Simulator build, shot on the iOS Simulator; macOS only). Each has its own script,
-`visualice.android.sh` or `visualice.ios.sh`, and its own site in the viewer. A
-cross-platform project (React Native, Flutter, MAUI) can have both: ask which to shoot,
-and do one at a time. Platform details live in
-[`references/android.md`](references/android.md) and [`references/ios.md`](references/ios.md).
+**Which platform:** Android (an APK, shot with adb on an emulator or device), iOS (a
+Simulator build, shot on the iOS Simulator; on a Mac) and macOS (a Mac `.app`, shot in
+its own window on this Mac). Each has its own script, `visualice.android.sh`,
+`visualice.ios.sh` or `visualice.macos.sh`, and its own site in the viewer. A
+cross-platform project (React Native, Flutter, MAUI, a SwiftUI app with iOS and Mac
+targets) can have several: ask which to shoot, and do one at a time. Platform details
+live in [`references/android.md`](references/android.md),
+[`references/ios.md`](references/ios.md) and [`references/macos.md`](references/macos.md).
 
 ## 1. Preflight
 
@@ -51,14 +53,25 @@ and do one at a time. Platform details live in
   screens that open from a URL or launch arguments can be shot.
 - The script creates its own simulators, so the user's are never touched.
 
-Both: `node --version` (the script writes the run with node).
+**macOS:**
+
+- `swiftc --version` (Xcode or the Command Line Tools): the script builds a small
+  accessibility helper with it on first run. Missing: `xcode-select --install`, with a yes.
+- The app running the script (the terminal, or the app you run in) needs Accessibility
+  and Screen Recording in System Settings › Privacy & Security. Only the user can turn
+  them on; the script checks and says which is missing. Tell the user before the first run.
+- The app comes to the front for every shot and the screen is busy while the script
+  runs: tell the user to leave the keyboard and mouse alone until it's done.
+
+All: `node --version` (the script writes the run with node).
 
 ## 2. Build the app
 
 Find the build system and make a debug build. iOS: a Simulator build, per stack in
 [`references/ios.md`](references/ios.md#build-for-the-simulator); the bundle identifier
 is the built app's (`plutil -extract CFBundleIdentifier raw <App>.app/Info.plist`).
-Android:
+macOS: a debug `.app`, per stack in [`references/macos.md`](references/macos.md#build-the-app)
+(`<App>.app/Contents/Info.plist` for the bundle identifier). Android:
 
 | Project                        | Build                                                                    | APK                                           |
 | ------------------------------ | ------------------------------------------------------------------------ | --------------------------------------------- |
@@ -89,8 +102,10 @@ start, in this order of preference:
    types in `Info.plist` and the code that routes them (`.onOpenURL`, the scene
    delegate); on both React Navigation's `linking` config, go_router, Shell routes.
 2. **A direct way in**: on Android an exported activity
-   (`open_activity .SettingsActivity`); on iOS launch arguments
-   (`open_app -selectedTab 2`, for state the app keeps in `UserDefaults`).
+   (`open_activity .SettingsActivity`); on iOS and macOS launch arguments
+   (`open_app -selectedTab 2`, for state the app keeps in `UserDefaults`); on macOS a
+   menu bar item or its shortcut (`menu File "New Window"`, `shortcut "cmd+,"`), from
+   `.commands`, `MainMenu.xib` or the storyboard's menu.
 3. **A tap path** from the app's first screen (`open_app; tap text "Settings"`).
 
 Then the **states** worth a shot on each screen, as a QA reviewer would pick them:
@@ -100,15 +115,17 @@ The platform reference has where each stack keeps its routes, and what to do abo
 screens with no way in.
 
 Show the user the plan before shooting: the screens, the states on each, how each is
-reached, and the shot count (**states × devices**; phone and tablet by default). Ask
+reached, and the shot count (**states × devices**; phone and tablet by default, a
+small and a large window on macOS). Ask
 once, and mention any screen you can't reach.
 
 ## 4. Write the screen script
 
 Copy the platform's template to the project root, unchanged:
 [`references/android-template.sh`](references/android-template.sh) as
-`visualice.android.sh`, or [`references/ios-template.sh`](references/ios-template.sh)
-as `visualice.ios.sh`. Then edit only its top two sections:
+`visualice.android.sh`, [`references/ios-template.sh`](references/ios-template.sh)
+as `visualice.ios.sh`, or [`references/macos-template.sh`](references/macos-template.sh)
+as `visualice.macos.sh`. Then edit only its top two sections:
 
 - **The app:** the app's id (`PKG`, the applicationId; or `BUNDLE`, the bundle
   identifier), the build to install (`APK` or `APP`, relative to the project root),
@@ -137,11 +154,13 @@ screens() {
 
 Prefer `tap` and `wait_for` over `pause` and `tap_at`: they work on every device size
 and fail loudly when the screen isn't what you expected. On Android they find elements
-by `text`, `desc` (content-desc) or `id`; on iOS by `label`, `id` (accessibility
-identifier) or `value`. A text field with no label is `tap field <n>`, the nth field on
-screen. To see what a screen offers, dump it: `adb exec-out uiautomator dump /dev/tty`,
-or on iOS `axe describe-ui --agent --view full --udid <UDID>` (which, unlike plain
-`describe-ui`, also lists what is on a sheet). The header of the script lists every helper.
+by `text`, `desc` (content-desc) or `id`; on iOS and macOS by `label`, `id`
+(accessibility identifier) or `value`. A text field with no label is `tap field <n>`,
+the nth field on screen. To see what a screen offers, dump it:
+`adb exec-out uiautomator dump /dev/tty`, or on iOS
+`axe describe-ui --agent --view full --udid <UDID>` (which, unlike plain `describe-ui`,
+also lists what is on a sheet); on macOS a probe (§5) writes an outline of each screen
+next to its shot. The header of the script lists every helper.
 Never edit below "The machinery": it writes the run in the format the viewer reads.
 
 Add the script to the project (it's how the catalogue reruns without you), and make
@@ -153,6 +172,7 @@ Shoot one route on one device without making a run:
 
 ```bash
 ONLY=/settings ONLY_DEVICE=phone bash visualice.android.sh   # or visualice.ios.sh
+ONLY=/settings ONLY_DEVICE=small bash visualice.macos.sh
 ```
 
 Then **look at every image** in `.visualice/native-probe/screenshots/` (Read the PNG).
@@ -172,12 +192,14 @@ a permission in `before_each`) and probe again until every route looks right.
 
 Probe the tablet too (`ONLY_DEVICE=tablet`): tablet layouts often reach screens another
 way, a sidebar or split view where the phone has a tab bar. Branch on `$DEVICE` in the
-function for those (`if [ "$DEVICE" = tablet ]; then … fi`).
+function for those (`if [ "$DEVICE" = tablet ]; then … fi`). On macOS, probe the large
+window too (`ONLY_DEVICE=large`): a sidebar that collapses in the small one is the usual
+difference.
 
 ## 6. Shoot and view
 
 ```bash
-bash visualice.android.sh   # or visualice.ios.sh
+bash visualice.android.sh   # or visualice.ios.sh, visualice.macos.sh
 ```
 
 It shoots every state on every device into `.visualice/sites/<SITE>/runs/<id>/`,
@@ -223,5 +245,10 @@ new screens or states, add them to the script the same way (§3–§5).
   navigation mode back in Settings › System › Gestures (or
   `adb shell cmd overlay disable com.android.internal.systemui.navbar.gestural` if it
   was the default 3-button).
+- The macOS script shoots a copy of the app with its own bundle id and an empty home
+  folder, so the user's own data for the app is never touched. `KEEP_DATA=1` shoots the
+  app itself, with its data: ask first. `APPEARANCE=light|dark` switches the whole Mac
+  for the run (and back): ask first. It quits the app, puts the appearance back and
+  unregisters the copy when it ends, even on failure.
 - The iOS script shuts down the simulators it booted when it ends. If it was killed
   hard, `xcrun simctl shutdown all` stops them (and any others running).

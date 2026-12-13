@@ -197,21 +197,27 @@ ROUTE_URL="" ROUTE_TITLE=""
 route() { ROUTE_URL=$1 ROUTE_TITLE=$2; }
 slug() { local s=${1#/}; s=${s%/}; [ -n "$s" ] && echo "$s" || echo home; }
 
+# A state's function, in a subshell. Any step that fails fails the state: run it as
+# `set +e; out=$(run_state f); rc=$?`, never in an `if` or with `||`, where bash would
+# ignore the `set -e`.
+run_state() { set -e; "$1" 2>&1; }
+
 state() {
-  local id=$1 kind=$2 label=$3 fn=$4 rslug file out ok
+  local id=$1 kind=$2 label=$3 fn=$4 rslug file out rc ok=0
   [ -z "${ONLY:-}" ] || [ "$ONLY" = "$ROUTE_URL" ] || return 0
   rslug=$(slug "$ROUTE_URL")
   file="screenshots/$rslug/$id/$DEVICE.png"
   mkdir -p "$OUT/$(dirname "$file")"
   printf '  %s %s on %s… ' "$ROUTE_URL" "$id" "$DEVICE" >&2
   # A failed state gets one more try from a fresh start before it counts as failed.
-  ok=0
   fresh
-  if out=$("$fn" 2>&1); then ok=1; else
+  set +e; out=$(run_state "$fn"); rc=$?; set -e
+  if [ "$rc" != 0 ]; then
     printf 'retrying… ' >&2
     fresh
-    out=$("$fn" 2>&1) && ok=1
+    set +e; out=$(run_state "$fn"); rc=$?; set -e
   fi
+  [ "$rc" != 0 ] || ok=1
   if [ "$ok" = 1 ]; then
     settle
     adb_ exec-out screencap -p >"$OUT/$file"
@@ -219,6 +225,7 @@ state() {
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n' "$ROUTE_URL" "$ROUTE_TITLE" "$id" "$kind" "$label" "$DEVICE" "$file" >>"$OUT/shots.tsv"
   else
     out=${out//$'\t'/ }; out=${out##*$'\n'}
+    [ -n "$out" ] || out="a step of $fn failed without a message"
     printf 'FAILED: %s\n' "$out" >&2
     printf '%s\t%s\t%s\t%s\t%s\t%s\t\t%s\n' "$ROUTE_URL" "$ROUTE_TITLE" "$id" "$kind" "$label" "$DEVICE" "$out" >>"$OUT/shots.tsv"
   fi
@@ -344,13 +351,13 @@ make_thumbs() {
 # crawl-map.json and viewer-data.json, from shots.tsv, in the shape visualice serve reads.
 write_run() {
   RUN_ID=$1 OUT=$OUT PLATFORM=android APP_ID=$PKG SITE=$SITE TITLE=$TITLE DEVICES_SPEC="$(printf '%s\n' "${DEVICES[@]}")" \
-    ONLY_DEVICE="${ONLY_DEVICE:-}" node - <<'NODE'
+    ONLY_DEVICE="${ONLY_DEVICE:-}" DESKTOP="${DESKTOP:-}" node - <<'NODE'
 const fs = require("fs"), path = require("path");
 const env = process.env, out = env.OUT;
 const devices = env.DEVICES_SPEC.trim().split("\n").map((l) => {
   const [name, w, h, dpi] = l.trim().split(/\s+/);
   const dpr = Number(dpi) / 160;
-  return { name, width: Math.round(w / dpr), height: Math.round(h / dpr), dpr, mobile: true, touch: true };
+  return { name, width: Math.round(w / dpr), height: Math.round(h / dpr), dpr, mobile: env.DESKTOP !== "1", touch: env.DESKTOP !== "1" };
 }).filter((d) => !env.ONLY_DEVICE || d.name === env.ONLY_DEVICE);
 const slug = (u) => u.replace(/^\/+|\/+$/g, "") || "home";
 const pngSize = (file) => {

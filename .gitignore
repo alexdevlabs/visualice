@@ -25,3 +25,5 @@ PLAN.md
 
 # the iOS sample build (samples/ios/build.sh)
 samples/ios/build/
+# the macOS sample build (samples/macos/build.sh)
+samples/macos/build/
