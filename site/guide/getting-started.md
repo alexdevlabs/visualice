@@ -3,9 +3,9 @@
 visualice catalogues every page of a website, and every state those pages can be in, on
 every device you configure. Then you browse them all on one zoomable canvas.
 <a href="/visualice/demo/" target="_blank" rel="noopener">The live demo</a> is a catalogue of a small blog,
-made with the commands on this page. The same brand also comes as an Android app and an
-iOS app, each with its own live catalogue: see [Android apps](../../docs/platforms/android.md#try-it)
-and [iOS apps](../../docs/platforms/ios.md#try-it).
+made with the commands on this page. The same brand also comes as an Android app, an
+iOS app and a Mac app, each with its own live catalogue: see [Android apps](../../docs/platforms/android.md#try-it),
+[iOS apps](../../docs/platforms/ios.md#try-it) and [macOS apps](../../docs/platforms/macos.md#try-it).
 
 Needs Node 22.18 or newer.
 
@@ -55,7 +55,8 @@ next run: add a page it missed, or mark one to skip. Everything else goes in a g
 - Platforms: [websites](../../docs/platforms/websites.md),
   [Electron desktop apps](../../docs/platforms/electron.md),
   [Android WebView apps](../../docs/platforms/android-webview.md),
-  [Android apps](../../docs/platforms/android.md) and [iOS apps](../../docs/platforms/ios.md),
+  [Android apps](../../docs/platforms/android.md), [iOS apps](../../docs/platforms/ios.md)
+  and [macOS apps](../../docs/platforms/macos.md),
   each with a sample to try
 - [Crawling](../../docs/crawling.md): commands, the routes file, discovery, CI
 - [Configuration](../../docs/configuration.md): scope, devices, browsers, accessibility

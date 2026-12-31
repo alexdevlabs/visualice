@@ -26,6 +26,7 @@ const PAGES: Record<string, string> = {
   "docs/platforms/android-webview.md": "guide/android-webview.md",
   "docs/platforms/android.md": "guide/android.md",
   "docs/platforms/ios.md": "guide/ios.md",
+  "docs/platforms/macos.md": "guide/macos.md",
   "docs/native.md": "guide/native.md",
   // Where pages that moved used to be: each points at the pages that replaced it.
   "site/guide/apps.md": "guide/apps.md",
@@ -98,7 +99,7 @@ export default defineConfig({
   rewrites: PAGES,
   cleanUrls: true,
   // The demo is added to the build output after VitePress runs (scripts/site.ts).
-  ignoreDeadLinks: [/^\/demo(-site|-android|-ios)?\//],
+  ignoreDeadLinks: [/^\/demo(-site|-android|-ios|-macos)?\//],
   lastUpdated: true,
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: "/visualice/favicon.svg" }],
@@ -137,6 +138,7 @@ export default defineConfig({
           { text: "Website", link: "/demo/", target: "_blank", rel: "noopener" },
           { text: "Android app", link: "/demo-android/", target: "_blank", rel: "noopener" },
           { text: "iOS app", link: "/demo-ios/", target: "_blank", rel: "noopener" },
+          { text: "macOS app", link: "/demo-macos/", target: "_blank", rel: "noopener" },
         ],
       },
       { text: "Changelog", link: "/changelog" },
@@ -158,6 +160,7 @@ export default defineConfig({
           { text: "Android WebView apps", link: "/guide/android-webview" },
           { text: "Android apps", link: "/guide/android" },
           { text: "iOS apps", link: "/guide/ios" },
+          { text: "macOS apps", link: "/guide/macos" },
         ],
       },
       {

@@ -12,6 +12,7 @@ const demos = [
   { text: "Website", link: withBase("/demo/") },
   { text: "Android app", link: withBase("/demo-android/") },
   { text: "iOS app", link: withBase("/demo-ios/") },
+  { text: "macOS app", link: withBase("/demo-macos/") },
 ];
 
 const id = useId();

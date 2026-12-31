@@ -63,8 +63,8 @@ init` takes a URL), then run every command without a URL:
 `{ "app": { "electron": { "executable": "<.app bundle, program, or Electron project folder>" } } }`
 or `{ "app": { "android": { "package": "com.example.app", "apk": "<debug build>" } } }`.
 Android needs adb, a running emulator or a phone with USB debugging, and a debuggable
-WebView (a debug build). Native Android and iOS screens (Kotlin, Compose, Swift,
-SwiftUI, React Native, Flutter) of the app in the current project go to the
+WebView (a debug build). Native Android, iOS and macOS screens (Kotlin, Compose, Swift,
+SwiftUI, AppKit, React Native, Flutter) of the app in the current project go to the
 `visualice-native` skill instead; native apps without their source can't be crawled:
 say so rather than trying. Everything else in this skill applies;
 the differences (routes named from the app's folder, one copy at a time, no login
