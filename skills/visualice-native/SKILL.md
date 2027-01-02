@@ -239,8 +239,10 @@ new screens or states, add them to the script the same way (§3–§5).
 - Credentials come from environment variables (`"$APP_PASSWORD"` in `before_each`),
   never written into the script.
 - The Android script puts the device back (screen size, density, animations, status
-  bar, navigation mode) when it ends, even on failure. If it was killed hard, run
-  `adb shell wm size reset; adb shell wm density reset` and
+  bar, navigation mode) when it ends, even on failure. If it was killed hard, put it
+  back before the next run, which would take what it finds for the device's own: run
+  `adb shell wm size reset; adb shell wm density reset` (or the density the user had
+  set) and
   `adb shell am broadcast -a com.android.systemui.demo -e command exit`, and set the
   navigation mode back in Settings › System › Gestures (or
   `adb shell cmd overlay disable com.android.internal.systemui.navbar.gestural` if it

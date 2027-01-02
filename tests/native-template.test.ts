@@ -331,6 +331,123 @@ describe("the native screen script", () => {
   });
 });
 
+describe("routes whose names are alike", () => {
+  const urls = ["/a-b", "/a/b", "/", "/home"];
+
+  it("keeps their ids, folders and shots apart", async () => {
+    const script = await fs.readFile(TEMPLATE, "utf8");
+    const slug = /^slug\(\) \{\n[\s\S]*?\n\}\n/m.exec(script)![0];
+    const folders = execFileSync(
+      "bash",
+      ["-c", `${slug}for u in ${urls.join(" ")}; do slug "$u"; done`],
+      { encoding: "utf8" },
+    )
+      .trim()
+      .split("\n");
+    expect(new Set(folders).size).toBe(urls.length);
+
+    const rows = urls.map((url, i) => {
+      const file = `screenshots/${folders[i]}/default/phone.png`;
+      return [url, url, "default", "default", "Default", "phone", file, ""].join("\t") + "\n";
+    });
+    for (const f of folders) {
+      await fs.mkdir(path.join(dir, "screenshots", f, "default"), { recursive: true });
+      await fs.writeFile(
+        path.join(dir, "screenshots", f, "default/phone.png"),
+        pngHeader(1080, 2400),
+      );
+    }
+    await fs.writeFile(path.join(dir, "shots.tsv"), rows.join(""));
+    execFileSync("node", ["-"], {
+      input: await runWriter(),
+      env: {
+        ...process.env,
+        OUT: dir,
+        RUN_ID: "2027-01-01T00-00-00-000Z",
+        PLATFORM: "android",
+        APP_ID: "com.example.app",
+        SITE: "com.example.app",
+        TITLE: "Example",
+        DEVICES_SPEC: "phone 1080 2400 420\n",
+        ONLY_DEVICE: "",
+      },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const manifest = JSON.parse(
+      await fs.readFile(path.join(dir, "crawl-map.json"), "utf8"),
+    ) as Manifest;
+    const written = JSON.parse(await fs.readFile(path.join(dir, "viewer-data.json"), "utf8"));
+    expect(manifest.routes.map((r) => r.url)).toEqual(urls);
+    expect(manifest.routes[0].id).toBe("a-b");
+    expect(new Set(manifest.routes.map((r) => r.id)).size).toBe(urls.length);
+    // The folders are the ones a crawl would use, /home's included.
+    expect(written).toEqual(JSON.parse(JSON.stringify(toViewerData(manifest))));
+    const data = parseViewerData(written);
+    expect(new Set(data.tiles.map((t) => t.id)).size).toBe(urls.length);
+    expect(data.tiles.map((t) => t.routePath)).toEqual(folders);
+  });
+});
+
+describe("putting the Android device back", () => {
+  /** Sets the device up, shoots at another size and restores, with `sh_` a fake device. */
+  const roundTrip = async (before: Record<string, string>): Promise<Record<string, string>> => {
+    const script = await fs.readFile(TEMPLATE, "utf8");
+    const section = /^# Device state to put back afterwards\.[\s\S]*?(?=^main\(\) \{)/m.exec(
+      script,
+    );
+    if (!section) throw new Error("no device state section in the Android template");
+    const state = path.join(dir, "device");
+    await fs.mkdir(state);
+    for (const [k, v] of Object.entries(before)) await fs.writeFile(path.join(state, k), v);
+    // One file per setting; no file is a setting that isn't there.
+    const device = `
+sh_() {
+  case "$1 $2" in
+    "wm size" | "wm density")
+      if [ $# = 2 ]; then
+        echo "Physical $2: 1"
+        [ ! -f "$STATE/$2" ] || printf 'Override %s: %s\\r\\n' "$2" "$(cat "$STATE/$2")"
+      elif [ "$3" = reset ]; then rm -f "$STATE/$2"
+      else printf %s "$3" >"$STATE/$2"; fi ;;
+    "settings get") if [ -f "$STATE/$4" ]; then cat "$STATE/$4"; else echo null; fi ;;
+    "settings put") printf %s "$5" >"$STATE/$4" ;;
+    "settings delete") rm -f "$STATE/$4" ;;
+  esac
+}
+`;
+    execFileSync(
+      "bash",
+      [
+        "-c",
+        `set -euo pipefail\n${device}${section[0]}
+setup_device
+sh_ wm size 1600x2560
+sh_ wm density 320
+restore_device`,
+      ],
+      { env: { ...process.env, STATE: state }, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    const after: Record<string, string> = {};
+    for (const k of await fs.readdir(state))
+      after[k] = await fs.readFile(path.join(state, k), "utf8");
+    return after;
+  };
+
+  it("restores the size, density and settings it had", async () => {
+    const own = {
+      size: "1080x2280",
+      density: "480",
+      sysui_demo_allowed: "0",
+      window_animation_scale: "0.5",
+    };
+    expect(await roundTrip(own)).toEqual(own);
+  });
+
+  it("leaves no override or setting behind on a device that had none", async () => {
+    expect(await roundTrip({})).toEqual({});
+  });
+});
+
 describe("finding what to tap", () => {
   // A Flutter screen: labels merge into one content-desc, a heading shares its label
   // with a nav item, and the text fields carry no label at all.

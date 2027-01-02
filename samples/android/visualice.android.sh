@@ -233,7 +233,11 @@ fresh() {
 
 ROUTE_URL="" ROUTE_TITLE=""
 route() { ROUTE_URL=$1 ROUTE_TITLE=$2; }
-slug() { local s=${1#/}; s=${s%/}; [ -n "$s" ] && echo "$s" || echo home; }
+# A route's folder. / is "home", so /home gets another name (the one a crawl gives it).
+slug() {
+  local s=${1#/}; s=${s%/}
+  case "$s" in "") echo home ;; home) echo home__p-fb365c ;; *) echo "$s" ;; esac
+}
 
 # A state's function, in a subshell. Any step that fails fails the state: run it as
 # `set +e; out=$(run_state f); rc=$?`, never in an `if` or with `||`, where bash would
@@ -269,18 +273,34 @@ state() {
   fi
 }
 
-# Device state to put back afterwards.
+# Device state to put back afterwards. The screen's size and density are "reset" when the
+# device had no override of its own (a phone's Display size setting is one), and "" until
+# they have been read.
+SIZE_WAS="" DENSITY_WAS="" DEMO_WAS=""
 ANIM_KEYS=(window_animation_scale transition_animation_scale animator_duration_scale)
 ANIM_WAS=()
 GESTURAL=com.android.internal.systemui.navbar.gestural
 NAV_WAS="" # the navigation overlay that was on ("none" for the default), if we switched
 demo() { sh_ am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+override_of() { # override_of <size|density>: the override in force, or "reset"
+  local v
+  v=$(sh_ wm "$1" | tr -d '\r' | sed -n "s/^Override $1: //p") || return 1
+  echo "${v:-reset}"
+}
+# put_back <global setting> <value it had>: "null" is a setting that wasn't there.
+put_back() {
+  if [ "$2" = null ]; then sh_ settings delete global "$1" >/dev/null || true
+  else sh_ settings put global "$1" "$2" || true; fi
+}
 setup_device() {
   local k overlays n
+  SIZE_WAS=$(override_of size)
+  DENSITY_WAS=$(override_of density)
   for k in "${ANIM_KEYS[@]}"; do
     ANIM_WAS+=("$(sh_ settings get global "$k" | tr -d '\r')")
     sh_ settings put global "$k" 0
   done
+  DEMO_WAS=$(sh_ settings get global sysui_demo_allowed | tr -d '\r')
   sh_ settings put global sysui_demo_allowed 1
   # Gesture navigation: no back/home/recents buttons in the shots, and on tablet sizes
   # no buttons in the taskbar (its app icons stay: that's the launcher's).
@@ -307,13 +327,11 @@ tidy_status_bar() {
 }
 restore_device() {
   local i
-  sh_ wm size reset || true
-  sh_ wm density reset || true
-  for i in "${!ANIM_WAS[@]}"; do
-    if [ "${ANIM_WAS[$i]}" = null ]; then sh_ settings delete global "${ANIM_KEYS[$i]}" >/dev/null || true
-    else sh_ settings put global "${ANIM_KEYS[$i]}" "${ANIM_WAS[$i]}" || true; fi
-  done
+  [ -z "$SIZE_WAS" ] || sh_ wm size "$SIZE_WAS" || true
+  [ -z "$DENSITY_WAS" ] || sh_ wm density "$DENSITY_WAS" || true
+  for i in "${!ANIM_WAS[@]}"; do put_back "${ANIM_KEYS[$i]}" "${ANIM_WAS[$i]}"; done
   demo exit || true
+  [ -z "$DEMO_WAS" ] || put_back sysui_demo_allowed "$DEMO_WAS"
   case "$NAV_WAS" in
     "") ;;
     none) sh_ cmd overlay disable "$GESTURAL" || true ;;
@@ -397,7 +415,16 @@ const devices = env.DEVICES_SPEC.trim().split("\n").map((l) => {
   const dpr = Number(dpi) / 160;
   return { name, width: Math.round(w / dpr), height: Math.round(h / dpr), dpr, mobile: env.DESKTOP !== "1", touch: env.DESKTOP !== "1" };
 }).filter((d) => !env.ONLY_DEVICE || d.name === env.ONLY_DEVICE);
-const slug = (u) => u.replace(/^\/+|\/+$/g, "") || "home";
+const slug = (u) => { // as the shell's slug, above
+  const s = u.replace(/^\/+|\/+$/g, "");
+  return s === "home" ? "home__p-fb365c" : s || "home";
+};
+// /a/b is a-b, unless another route (/a-b) has that id: then it gets a hash of its URL.
+const routeId = (url) => {
+  const id = slug(url).replace(/\//g, "-");
+  if (!routes.some((r) => r.id === id)) return id;
+  return `${id}-${require("crypto").createHash("sha1").update(url).digest("hex").slice(0, 6)}`;
+};
 const pngSize = (file) => {
   const b = fs.readFileSync(path.join(out, file));
   return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
@@ -410,7 +437,7 @@ for (const line of fs.readFileSync(path.join(out, "shots.tsv"), "utf8").split("\
   const [url, title, id, kind, label, device, file, error] = line.split("\t");
   let route = routes.find((r) => r.url === url);
   if (!route) {
-    route = { id: slug(url).replace(/\//g, "-"), url, title, depth: 0, states: [] };
+    route = { id: routeId(url), url, title, depth: 0, states: [] };
     routes.push(route);
   }
   let state = route.states.find((s) => s.id === id);
